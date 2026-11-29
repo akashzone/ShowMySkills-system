@@ -31,6 +31,7 @@ import {
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { internshipService, authService, uploadService } from "@/services/apiClient";
+import { formatStipend } from "@/lib/internshipDeck";
 
 const PREDEFINED_DEPARTMENTS = [
   "Engineering",
@@ -109,6 +110,7 @@ export default function CompanyInternshipsPage() {
     customDurationUnit: "Months",
     skills: "",
     compensationType: "paid",
+    payPeriod: "monthly",
     stipendMode: "range",
     stipendMin: "",
     stipendMax: "",
@@ -136,6 +138,7 @@ export default function CompanyInternshipsPage() {
     customDurationUnit: "Months",
     skills: "",
     compensationType: "paid",
+    payPeriod: "monthly",
     stipendMode: "range",
     stipendMin: "",
     stipendMax: "",
@@ -339,6 +342,7 @@ export default function CompanyInternshipsPage() {
       customDurationUnit: parsedDur.customUnit,
       skills: Array.isArray(internship.skills) ? internship.skills.join(", ") : "",
       compensationType: compType,
+      payPeriod: internship.payPeriod || "monthly",
       stipendMode: internship.stipendMode || "range",
       stipendMin: internship.stipendMin != null && internship.stipendMin > 0 ? String(internship.stipendMin) : "",
       stipendMax: internship.stipendMax != null && internship.stipendMax > 0 ? String(internship.stipendMax) : "",
@@ -403,7 +407,7 @@ export default function CompanyInternshipsPage() {
       const min = formState.stipendMin !== "" ? Number(formState.stipendMin) : NaN;
       const max = formState.stipendMax !== "" ? Number(formState.stipendMax) : NaN;
       if (!Number.isFinite(min) || (formState.stipendMode === "range" && !Number.isFinite(max))) {
-        errors.stipend = formState.stipendMode === "fixed" ? "A valid monthly stipend amount is required" : "Both minimum and maximum monthly stipend amounts are required for Paid internships";
+        errors.stipend = formState.stipendMode === "fixed" ? "A valid stipend amount is required" : "Both minimum and maximum stipend amounts are required for Paid internships";
       } else if (min < 0 || (formState.stipendMode === "range" && max < 0)) {
         errors.stipend = "Stipend amounts cannot be negative";
       } else if (formState.stipendMode === "range" && min > max) {
@@ -458,6 +462,7 @@ export default function CompanyInternshipsPage() {
       skills: skillsArray,
       description: formState.description.trim(),
       compensationType: formState.compensationType,
+      payPeriod: formState.compensationType === "paid" ? (formState.payPeriod || "monthly") : null,
       stipendMode: formState.stipendMode,
       posterImage: formState.posterImage || "",
     };
@@ -465,22 +470,41 @@ export default function CompanyInternshipsPage() {
     if (formState.compensationType === "paid") {
       const min = Number(formState.stipendMin);
       const max = Number(formState.stipendMax);
+      const period = formState.payPeriod || "monthly";
+      const payPeriodSuffix = {
+        monthly: " / month",
+        daily: " / day",
+        hourly: " / hour",
+        total: " total",
+      }[period] || " / month";
+
       payload.stipendMin = min;
       if (formState.stipendMode === "range") payload.stipendMax = max;
-      payload.stipendText = formState.stipendMode === "fixed" ? `₹${min.toLocaleString("en-IN")} / month` : `₹${min.toLocaleString("en-IN")} - ₹${max.toLocaleString("en-IN")} / month`;
+      const isFixed = formState.stipendMode === "fixed" || min === max;
+      payload.stipendText = isFixed
+        ? `₹${min.toLocaleString("en-IN")}${payPeriodSuffix}`
+        : `₹${min.toLocaleString("en-IN")}–₹${max.toLocaleString("en-IN")}${payPeriodSuffix}`;
       payload.stipend = payload.stipendText;
     } else if (formState.compensationType === "unpaid") {
+      payload.payPeriod = null;
       payload.stipendMin = 0;
       payload.stipendMax = 0;
       payload.stipendText = "Unpaid";
       payload.stipend = "Unpaid";
+    } else if (formState.compensationType === "skill-based") {
+      payload.payPeriod = null;
+      payload.stipendMin = 0;
+      payload.stipendMax = 0;
+      payload.stipendText = "Skill-based";
+      payload.stipend = "Skill-based";
     } else if (formState.compensationType === "flexible") {
+      payload.payPeriod = null;
       if (formState.stipendMin !== "" && formState.stipendMax !== "") {
         const min = Number(formState.stipendMin);
         const max = Number(formState.stipendMax);
         payload.stipendMin = min;
         payload.stipendMax = max;
-        payload.stipendText = `₹${min.toLocaleString("en-IN")} - ₹${max.toLocaleString("en-IN")} / month (Flexible)`;
+        payload.stipendText = `₹${min.toLocaleString("en-IN")}–₹${max.toLocaleString("en-IN")} / month (Flexible)`;
         payload.stipend = payload.stipendText;
       } else {
         payload.stipendMin = 0;
@@ -607,6 +631,7 @@ export default function CompanyInternshipsPage() {
         customDurationUnit: "Months",
         skills: "",
         compensationType: "paid",
+        payPeriod: "monthly",
         stipendMode: "range",
         stipendMin: "",
         stipendMax: "",
@@ -627,18 +652,7 @@ export default function CompanyInternshipsPage() {
 
   // Format Display Stipend for company management list
   const formatCardStipend = (item) => {
-    if (item.compensationType === "unpaid" || item.stipend === "Unpaid" || item.stipendText === "Unpaid") {
-      return "Unpaid";
-    }
-    const min = item.stipendMin;
-    const max = item.stipendMax;
-    if (min != null && max != null && (min > 0 || max > 0)) {
-      return `₹${Number(min).toLocaleString("en-IN")} - ₹${Number(max).toLocaleString("en-IN")}/mo`;
-    }
-    if (item.stipendText) return item.stipendText;
-    if (item.stipend) return item.stipend;
-    if (item.compensationType === "flexible") return "Flexible";
-    return "Unpaid";
+    return formatStipend(item);
   };
 
   const activeCount = internships.filter((i) => i.status === "active").length;
@@ -1474,42 +1488,84 @@ export default function CompanyInternshipsPage() {
 
                 {/* Paid: Required Min and Max */}
                 {editModal.compensationType === "paid" && (
-                  <div className="pt-2">
-                    <div className="flex gap-3 mb-2 text-[11px] text-slate-600">
-                      {["fixed", "range"].map((mode) => <label key={mode} className="flex items-center gap-1"><input type="radio" name="edit-stipend-mode" checked={editModal.stipendMode === mode} onChange={() => setEditModal((prev) => ({ ...prev, stipendMode: mode, stipendMax: mode === "fixed" ? "" : prev.stipendMax }))} />{mode === "fixed" ? "Fixed amount" : "Range"}</label>)}
+                  <div className="pt-2 space-y-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 mb-1">Pay Period *</label>
+                      <select
+                        value={editModal.payPeriod || "monthly"}
+                        onChange={(e) =>
+                          setEditModal((prev) => ({
+                            ...prev,
+                            payPeriod: e.target.value,
+                          }))
+                        }
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                      >
+                        <option value="monthly">Monthly</option>
+                        <option value="daily">Daily</option>
+                        <option value="hourly">Hourly</option>
+                        <option value="total">Total for the internship</option>
+                      </select>
                     </div>
-                    <p className="text-[11px] text-slate-500 mb-1.5">{editModal.stipendMode === "fixed" ? "Monthly Stipend (₹) *" : "Monthly Stipend Range (₹) *"}</p>
-                    <div className={`grid ${editModal.stipendMode === "fixed" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
-                      <div>
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder={editModal.stipendMode === "fixed" ? "Amount (e.g. 15000)" : "Min amount (e.g. 15000)"}
-                          value={editModal.stipendMin}
-                          onChange={(e) =>
-                            setEditModal((prev) => ({
-                              ...prev,
-                              stipendMin: e.target.value,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
-                        />
+
+                    <div className="flex gap-3 text-[11px] text-slate-600">
+                      {["fixed", "range"].map((mode) => (
+                        <label key={mode} className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="edit-stipend-mode"
+                            checked={editModal.stipendMode === mode}
+                            onChange={() =>
+                              setEditModal((prev) => ({
+                                ...prev,
+                                stipendMode: mode,
+                                stipendMax: mode === "fixed" ? "" : prev.stipendMax,
+                              }))
+                            }
+                          />
+                          {mode === "fixed" ? "Fixed amount" : "Range"}
+                        </label>
+                      ))}
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] text-slate-500 mb-1.5">
+                        {editModal.payPeriod === "daily" ? "Daily" : editModal.payPeriod === "hourly" ? "Hourly" : editModal.payPeriod === "total" ? "Total" : "Monthly"} Stipend {editModal.stipendMode === "range" ? "Range (₹) *" : "(₹) *"}
+                      </p>
+                      <div className={`grid ${editModal.stipendMode === "fixed" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
+                        <div>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder={editModal.stipendMode === "fixed" ? "Amount (e.g. 15000)" : "Min amount (e.g. 15000)"}
+                            value={editModal.stipendMin}
+                            onChange={(e) =>
+                              setEditModal((prev) => ({
+                                ...prev,
+                                stipendMin: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                          />
+                        </div>
+                        {editModal.stipendMode === "range" && (
+                          <div>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="Max amount (e.g. 25000)"
+                              value={editModal.stipendMax}
+                              onChange={(e) =>
+                                setEditModal((prev) => ({
+                                  ...prev,
+                                  stipendMax: e.target.value,
+                                }))
+                              }
+                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                            />
+                          </div>
+                        )}
                       </div>
-                      {editModal.stipendMode === "range" && <div>
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder="Max amount (e.g. 25000)"
-                          value={editModal.stipendMax}
-                          onChange={(e) =>
-                            setEditModal((prev) => ({
-                              ...prev,
-                              stipendMax: e.target.value,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
-                        />
-                      </div>}
                     </div>
                   </div>
                 )}
@@ -2001,42 +2057,84 @@ export default function CompanyInternshipsPage() {
 
                 {/* Paid: Required Min and Max */}
                 {createModal.compensationType === "paid" && (
-                  <div className="pt-2">
-                    <div className="flex gap-3 mb-2 text-[11px] text-slate-600">
-                      {["fixed", "range"].map((mode) => <label key={mode} className="flex items-center gap-1"><input type="radio" name="create-stipend-mode" checked={createModal.stipendMode === mode} onChange={() => setCreateModal((prev) => ({ ...prev, stipendMode: mode, stipendMax: mode === "fixed" ? "" : prev.stipendMax }))} />{mode === "fixed" ? "Fixed amount" : "Range"}</label>)}
+                  <div className="pt-2 space-y-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 mb-1">Pay Period *</label>
+                      <select
+                        value={createModal.payPeriod || "monthly"}
+                        onChange={(e) =>
+                          setCreateModal((prev) => ({
+                            ...prev,
+                            payPeriod: e.target.value,
+                          }))
+                        }
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                      >
+                        <option value="monthly">Monthly</option>
+                        <option value="daily">Daily</option>
+                        <option value="hourly">Hourly</option>
+                        <option value="total">Total for the internship</option>
+                      </select>
                     </div>
-                    <p className="text-[11px] text-slate-500 mb-1.5">{createModal.stipendMode === "fixed" ? "Monthly Stipend (₹) *" : "Monthly Stipend Range (₹) *"}</p>
-                    <div className={`grid ${createModal.stipendMode === "fixed" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
-                      <div>
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder={createModal.stipendMode === "fixed" ? "Amount (e.g. 15000)" : "Min amount (e.g. 15000)"}
-                          value={createModal.stipendMin}
-                          onChange={(e) =>
-                            setCreateModal((prev) => ({
-                              ...prev,
-                              stipendMin: e.target.value,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
-                        />
+
+                    <div className="flex gap-3 text-[11px] text-slate-600">
+                      {["fixed", "range"].map((mode) => (
+                        <label key={mode} className="flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="create-stipend-mode"
+                            checked={createModal.stipendMode === mode}
+                            onChange={() =>
+                              setCreateModal((prev) => ({
+                                ...prev,
+                                stipendMode: mode,
+                                stipendMax: mode === "fixed" ? "" : prev.stipendMax,
+                              }))
+                            }
+                          />
+                          {mode === "fixed" ? "Fixed amount" : "Range"}
+                        </label>
+                      ))}
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] text-slate-500 mb-1.5">
+                        {createModal.payPeriod === "daily" ? "Daily" : createModal.payPeriod === "hourly" ? "Hourly" : createModal.payPeriod === "total" ? "Total" : "Monthly"} Stipend {createModal.stipendMode === "range" ? "Range (₹) *" : "(₹) *"}
+                      </p>
+                      <div className={`grid ${createModal.stipendMode === "fixed" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
+                        <div>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder={createModal.stipendMode === "fixed" ? "Amount (e.g. 15000)" : "Min amount (e.g. 15000)"}
+                            value={createModal.stipendMin}
+                            onChange={(e) =>
+                              setCreateModal((prev) => ({
+                                ...prev,
+                                stipendMin: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                          />
+                        </div>
+                        {createModal.stipendMode === "range" && (
+                          <div>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="Max amount (e.g. 25000)"
+                              value={createModal.stipendMax}
+                              onChange={(e) =>
+                                setCreateModal((prev) => ({
+                                  ...prev,
+                                  stipendMax: e.target.value,
+                                }))
+                              }
+                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                            />
+                          </div>
+                        )}
                       </div>
-                      {createModal.stipendMode === "range" && <div>
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder="Max amount (e.g. 25000)"
-                          value={createModal.stipendMax}
-                          onChange={(e) =>
-                            setCreateModal((prev) => ({
-                              ...prev,
-                              stipendMax: e.target.value,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
-                        />
-                      </div>}
                     </div>
                   </div>
                 )}

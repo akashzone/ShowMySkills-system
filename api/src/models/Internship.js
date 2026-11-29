@@ -57,6 +57,11 @@ const internshipSchema = new mongoose.Schema(
       enum: ['paid', 'unpaid', 'skill-based', 'flexible'],
       default: 'paid',
     },
+    payPeriod: {
+      type: String,
+      enum: ['monthly', 'daily', 'hourly', 'total', null],
+      default: null,
+    },
     stipendMode: {
       type: String,
       enum: ['fixed', 'range'],

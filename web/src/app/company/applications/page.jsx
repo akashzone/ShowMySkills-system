@@ -34,6 +34,7 @@ import {
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { apiRequest, applicationService, internshipService, authService, uploadService } from "@/services/apiClient";
+import { formatStipend } from "@/lib/internshipDeck";
 
 const statusTabs = ["All", "Applied", "Reviewing", "Shortlisted", "Interviewing", "Hired", "Rejected"];
 
@@ -88,6 +89,7 @@ function CompanyApplicationsContent() {
     customDurationUnit: "Months",
     skills: "",
     compensationType: "paid",
+    payPeriod: "monthly",
     stipendMode: "range",
     stipendMin: "",
     stipendMax: "",
@@ -345,16 +347,26 @@ function CompanyApplicationsContent() {
     let stipendMin = 0;
     let stipendMax = 0;
     let stipendText = "Unpaid";
+    const payPeriod = postForm.compensationType === "paid" ? (postForm.payPeriod || "monthly") : null;
+    const payPeriodSuffix = {
+      monthly: " / month",
+      daily: " / day",
+      hourly: " / hour",
+      total: " total",
+    }[payPeriod] || " / month";
 
     if (postForm.compensationType === "paid") {
       stipendMin = Number(postForm.stipendMin);
       stipendMax = Number(postForm.stipendMax);
-      stipendText = postForm.stipendMode === "fixed" ? `₹${stipendMin.toLocaleString("en-IN")} / month` : `₹${stipendMin.toLocaleString("en-IN")} - ₹${stipendMax.toLocaleString("en-IN")} / month`;
+      const isFixed = postForm.stipendMode === "fixed" || stipendMin === stipendMax;
+      stipendText = isFixed
+        ? `₹${stipendMin.toLocaleString("en-IN")}${payPeriodSuffix}`
+        : `₹${stipendMin.toLocaleString("en-IN")}–₹${stipendMax.toLocaleString("en-IN")}${payPeriodSuffix}`;
     } else if (postForm.compensationType === "flexible") {
       if (postForm.stipendMin !== "" && postForm.stipendMax !== "") {
         stipendMin = Number(postForm.stipendMin);
         stipendMax = Number(postForm.stipendMax);
-        stipendText = `₹${stipendMin.toLocaleString("en-IN")} - ₹${stipendMax.toLocaleString("en-IN")} / month (Flexible)`;
+        stipendText = `₹${stipendMin.toLocaleString("en-IN")}–₹${stipendMax.toLocaleString("en-IN")} / month (Flexible)`;
       } else {
         stipendText = "Flexible";
       }
@@ -371,6 +383,7 @@ function CompanyApplicationsContent() {
       department: resolvedDepartment,
       track: resolvedTrack,
       compensationType: postForm.compensationType,
+      payPeriod,
       stipendMode: postForm.stipendMode,
       stipendMin,
       ...(postForm.compensationType === "paid" && postForm.stipendMode === "fixed" ? {} : { stipendMax }),
@@ -410,6 +423,7 @@ function CompanyApplicationsContent() {
       customDurationUnit: "Months",
       skills: "",
       compensationType: "paid",
+      payPeriod: "monthly",
       stipendMode: "range",
       stipendMin: "",
       stipendMax: "",
@@ -569,11 +583,15 @@ function CompanyApplicationsContent() {
                   </span>
                   <span className="inline-flex items-center gap-1 text-gray-500">
                     <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                    {activeInternship.location} ({activeInternship.mode})
+                    {activeInternship.mode?.toLowerCase() === "remote"
+                      ? "Remote"
+                      : activeInternship.location
+                      ? `${activeInternship.location} (${activeInternship.mode})`
+                      : activeInternship.mode || "Onsite"}
                   </span>
                   <span className="inline-flex items-center gap-1 text-gray-500">
                     <Banknote className="w-3.5 h-3.5 text-gray-400" />
-                    {activeInternship.stipend}
+                    {formatStipend(activeInternship)}
                   </span>
                   <span className="inline-flex items-center gap-1 text-gray-500">
                     <Calendar className="w-3.5 h-3.5 text-gray-400" />
@@ -1119,42 +1137,86 @@ function CompanyApplicationsContent() {
 
                     {/* Paid: Required Min and Max */}
                     {postForm.compensationType === "paid" && (
-                      <div className="pt-2">
-                        <div className="flex gap-3 mb-2 text-[11px] text-gray-600">{["fixed", "range"].map((mode) => <label key={mode} className="flex items-center gap-1"><input type="radio" name="post-stipend-mode" checked={postForm.stipendMode === mode} onChange={() => setPostForm((prev) => ({ ...prev, stipendMode: mode, stipendMax: mode === "fixed" ? "" : prev.stipendMax }))} />{mode === "fixed" ? "Fixed amount" : "Range"}</label>)}</div>
-                        <p className="text-[11px] text-gray-500 mb-1.5 font-medium">{postForm.stipendMode === "fixed" ? "Monthly Stipend (₹) *" : "Monthly Stipend Range (₹) *"}</p>
-                        <div className={`grid ${postForm.stipendMode === "fixed" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="Min (e.g. 15000)"
-                            value={postForm.stipendMin}
-                            onChange={(e) => {
+                      <div className="pt-2 space-y-3">
+                        <div>
+                          <label className="block text-[11px] font-medium text-gray-500 mb-1">Pay Period *</label>
+                          <select
+                            value={postForm.payPeriod || "monthly"}
+                            onChange={(e) =>
                               setPostForm((prev) => ({
                                 ...prev,
-                                stipendMin: e.target.value,
-                              }));
-                              if (formErrors.stipend) {
-                                setFormErrors((prev) => ({ ...prev, stipend: "" }));
-                              }
-                            }}
+                                payPeriod: e.target.value,
+                              }))
+                            }
                             className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-[#4B9C93]"
-                          />
-                          {postForm.stipendMode === "range" && <input
-                            type="number"
-                            min="0"
-                            placeholder="Max (e.g. 25000)"
-                            value={postForm.stipendMax}
-                            onChange={(e) => {
-                              setPostForm((prev) => ({
-                                ...prev,
-                                stipendMax: e.target.value,
-                              }));
-                              if (formErrors.stipend) {
-                                setFormErrors((prev) => ({ ...prev, stipend: "" }));
-                              }
-                            }}
-                            className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-[#4B9C93]"
-                          />}
+                          >
+                            <option value="monthly">Monthly</option>
+                            <option value="daily">Daily</option>
+                            <option value="hourly">Hourly</option>
+                            <option value="total">Total for the internship</option>
+                          </select>
+                        </div>
+
+                        <div className="flex gap-3 text-[11px] text-gray-600">
+                          {["fixed", "range"].map((mode) => (
+                            <label key={mode} className="flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="radio"
+                                name="post-stipend-mode"
+                                checked={postForm.stipendMode === mode}
+                                onChange={() =>
+                                  setPostForm((prev) => ({
+                                    ...prev,
+                                    stipendMode: mode,
+                                    stipendMax: mode === "fixed" ? "" : prev.stipendMax,
+                                  }))
+                                }
+                              />
+                              {mode === "fixed" ? "Fixed amount" : "Range"}
+                            </label>
+                          ))}
+                        </div>
+
+                        <div>
+                          <p className="text-[11px] text-gray-500 mb-1.5 font-medium">
+                            {postForm.payPeriod === "daily" ? "Daily" : postForm.payPeriod === "hourly" ? "Hourly" : postForm.payPeriod === "total" ? "Total" : "Monthly"} Stipend {postForm.stipendMode === "range" ? "Range (₹) *" : "(₹) *"}
+                          </p>
+                          <div className={`grid ${postForm.stipendMode === "fixed" ? "grid-cols-1" : "grid-cols-2"} gap-3`}>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="Min (e.g. 15000)"
+                              value={postForm.stipendMin}
+                              onChange={(e) => {
+                                setPostForm((prev) => ({
+                                  ...prev,
+                                  stipendMin: e.target.value,
+                                }));
+                                if (formErrors.stipend) {
+                                  setFormErrors((prev) => ({ ...prev, stipend: "" }));
+                                }
+                              }}
+                              className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            {postForm.stipendMode === "range" && (
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="Max (e.g. 25000)"
+                                value={postForm.stipendMax}
+                                onChange={(e) => {
+                                  setPostForm((prev) => ({
+                                    ...prev,
+                                    stipendMax: e.target.value,
+                                  }));
+                                  if (formErrors.stipend) {
+                                    setFormErrors((prev) => ({ ...prev, stipend: "" }));
+                                  }
+                                }}
+                                className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                            )}
+                          </div>
                         </div>
                       </div>
                     )}

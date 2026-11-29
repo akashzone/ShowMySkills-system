@@ -13,6 +13,16 @@ import {
   Bookmark,
 } from "lucide-react";
 import { getSwipeDirection } from "@/features/internships/feedUtils.mjs";
+<<<<<<< Updated upstream
+=======
+import {
+  formatStipend,
+  formatWorkMode,
+  formatLocation,
+  normalizeOptionalText,
+  shouldAutoScrollSkills,
+} from "@/lib/internshipDeck";
+>>>>>>> Stashed changes
 
 /**
  * InternshipCard — Interactive, swipeable internship card.
@@ -48,6 +58,125 @@ export default function InternshipCard({
     description,
   } = internship;
 
+<<<<<<< Updated upstream
+=======
+  const cleanDescription = normalizeOptionalText(description);
+  const skillsList = Array.isArray(skills) ? skills : [];
+  const skillsRef = useRef(null);
+  const firstSetRef = useRef(null);
+  const animIdRef = useRef(null);
+  const isHoveringRef = useRef(false);
+  const [hasOverflow, setHasOverflow] = useState(false);
+  const [showRightFade, setShowRightFade] = useState(false);
+  const [showLeftFade, setShowLeftFade] = useState(false);
+
+  const getFirstSetWidth = () => {
+    if (!firstSetRef.current) return 0;
+    const parent = skillsRef.current;
+    let gap = 6;
+    if (parent && typeof window !== "undefined") {
+      const computedGap = parseFloat(
+        window.getComputedStyle(parent).columnGap ||
+        window.getComputedStyle(parent).gap
+      );
+      if (!isNaN(computedGap)) gap = computedGap;
+    }
+    return firstSetRef.current.offsetWidth + gap;
+  };
+
+  const checkScroll = () => {
+    const el = skillsRef.current;
+    const firstSet = firstSetRef.current;
+    if (!el) return;
+    const contentWidth = firstSet ? firstSet.offsetWidth : el.scrollWidth;
+    const overflow = contentWidth > el.clientWidth + 1;
+    setHasOverflow(overflow);
+    setShowLeftFade(el.scrollLeft > 4);
+    setShowRightFade(overflow);
+  };
+
+  const stopAutoScroll = (resetToStart = true) => {
+    if (animIdRef.current) {
+      cancelAnimationFrame(animIdRef.current);
+      animIdRef.current = null;
+    }
+    isHoveringRef.current = false;
+    if (resetToStart && skillsRef.current) {
+      skillsRef.current.scrollTo({ left: 0, behavior: "smooth" });
+    }
+  };
+
+  const startAutoScroll = () => {
+    const el = skillsRef.current;
+    if (!el) return;
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const setWidth = getFirstSetWidth();
+    if (!shouldAutoScrollSkills(setWidth, el.clientWidth, prefersReducedMotion)) {
+      return;
+    }
+
+    if (isHoveringRef.current) return;
+    isHoveringRef.current = true;
+
+    let lastTime = null;
+    const speed = 35; // pixels per second steady movement
+
+    const step = (timestamp) => {
+      if (!isHoveringRef.current || !skillsRef.current) return;
+
+      if (!lastTime) lastTime = timestamp;
+      const dt = (timestamp - lastTime) / 1000;
+      lastTime = timestamp;
+
+      const currentSetWidth = getFirstSetWidth();
+      if (currentSetWidth <= 0) {
+        animIdRef.current = requestAnimationFrame(step);
+        return;
+      }
+
+      let nextScroll = skillsRef.current.scrollLeft + speed * dt;
+
+      // When reaching or passing the end of the first set, wrap seamlessly with no pause or snap
+      if (nextScroll >= currentSetWidth) {
+        nextScroll -= currentSetWidth;
+      }
+
+      skillsRef.current.scrollLeft = nextScroll;
+      animIdRef.current = requestAnimationFrame(step);
+    };
+
+    animIdRef.current = requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    checkScroll();
+    const timer = setTimeout(checkScroll, 60);
+    const handleResize = () => checkScroll();
+    window.addEventListener("resize", handleResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", handleResize);
+      if (animIdRef.current) {
+        cancelAnimationFrame(animIdRef.current);
+        animIdRef.current = null;
+      }
+    };
+  }, [skills]);
+
+  const handleSkillsWheel = (e) => {
+    if (!skillsRef.current) return;
+    if (Math.abs(e.deltaX) < Math.abs(e.deltaY)) {
+      stopAutoScroll(false);
+      skillsRef.current.scrollLeft += e.deltaY;
+    }
+  };
+
+>>>>>>> Stashed changes
   // Horizontal drag and rotation
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-250, 250], [-18, 18]);
@@ -281,6 +410,7 @@ export default function InternshipCard({
             </span>
           </div>
 
+<<<<<<< Updated upstream
           {/* Description */}
           <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed mb-2.5 line-clamp-2">
             <span className="text-gray-400 mr-1">📋</span>
@@ -303,6 +433,101 @@ export default function InternshipCard({
               </span>
             )}
           </div>
+=======
+          {/* Description (omitted when empty/absent/invalid) */}
+          {Boolean(cleanDescription) && (
+            <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed mb-2.5 line-clamp-2">
+              <span className="text-gray-400 mr-1">📋</span>
+              {cleanDescription}
+            </p>
+          )}
+
+          {/* Skills tags - single horizontal scrolling row */}
+          {skillsList.length > 0 && (
+            <div
+              className="relative mb-3"
+              onPointerEnter={startAutoScroll}
+              onPointerLeave={() => stopAutoScroll(true)}
+            >
+              <div
+                ref={skillsRef}
+                onScroll={checkScroll}
+                onWheel={handleSkillsWheel}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  if (isTopCard) handleOpenDetails();
+                }}
+                onTouchStart={(e) => {
+                  stopAutoScroll(false);
+                  e.stopPropagation();
+                }}
+                onTouchMove={(e) => e.stopPropagation()}
+                tabIndex={0}
+                role="region"
+                aria-label="Required skills"
+                style={{ touchAction: "pan-x" }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    stopAutoScroll(false);
+                    skillsRef.current?.scrollBy({ left: -40, behavior: "smooth" });
+                  } else if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    stopAutoScroll(false);
+                    skillsRef.current?.scrollBy({ left: 40, behavior: "smooth" });
+                  } else if (e.key === "Enter") {
+                    if (isTopCard) {
+                      e.preventDefault();
+                      handleOpenDetails();
+                    }
+                  }
+                }}
+                className="flex items-center gap-1.5 flex-nowrap overflow-x-auto py-0.5 focus:outline-none focus:ring-1 focus:ring-[#4B9C93]/30 rounded-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {/* Original set of skills (accessible to screen readers and keyboard users) */}
+                <div ref={firstSetRef} className="flex items-center gap-1.5 shrink-0">
+                  {skillsList.map((skill, idx) => (
+                    <span
+                      key={`skill-${skill}-${idx}`}
+                      className="text-[11px] font-semibold text-[#4B9C93] bg-[#E6F7F3] px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Duplicated sequence for seamless continuous looping without visual jump (hidden from assistive technologies) */}
+                {hasOverflow && (
+                  <div aria-hidden="true" className="flex items-center gap-1.5 shrink-0">
+                    {skillsList.map((skill, idx) => (
+                      <span
+                        key={`dup-${skill}-${idx}`}
+                        tabIndex={-1}
+                        className="text-[11px] font-semibold text-[#4B9C93] bg-[#E6F7F3] px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Gradient indicators when skills overflow */}
+              {showRightFade && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white via-white/80 to-transparent rounded-r-md"
+                />
+              )}
+              {showLeftFade && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-white via-white/80 to-transparent rounded-l-md"
+                />
+              )}
+            </div>
+          )}
+>>>>>>> Stashed changes
         </div>
 
         {/* Footer */}
