@@ -26,7 +26,6 @@ import DashboardHeader from "@/components/DashboardHeader";
 import ProfileImageEditor from "@/components/ProfileImageEditor";
 import { authService, apiRequest, uploadService } from "@/services/apiClient";
 import ResumeManager from "@/components/ResumeManager";
-import { authService, apiRequest } from "@/services/apiClient";
 
 const tabs = [
   { id: "profile", label: "Profile Info", icon: User },
