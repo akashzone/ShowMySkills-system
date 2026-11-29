@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef, useState, useEffect } from "react";
 import { motion, useMotionValue, useTransform } from "framer-motion";
+import { useRouter } from "next/navigation";
 import {
   MapPin,
   Wallet,
@@ -13,8 +15,6 @@ import {
   Bookmark,
 } from "lucide-react";
 import { getSwipeDirection } from "@/features/internships/feedUtils.mjs";
-<<<<<<< Updated upstream
-=======
 import {
   formatStipend,
   formatWorkMode,
@@ -22,7 +22,6 @@ import {
   normalizeOptionalText,
   shouldAutoScrollSkills,
 } from "@/lib/internshipDeck";
->>>>>>> Stashed changes
 
 /**
  * InternshipCard — Interactive, swipeable internship card.
@@ -58,8 +57,6 @@ export default function InternshipCard({
     description,
   } = internship;
 
-<<<<<<< Updated upstream
-=======
   const cleanDescription = normalizeOptionalText(description);
   const skillsList = Array.isArray(skills) ? skills : [];
   const skillsRef = useRef(null);
@@ -176,7 +173,6 @@ export default function InternshipCard({
     }
   };
 
->>>>>>> Stashed changes
   // Horizontal drag and rotation
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-250, 250], [-18, 18]);
@@ -265,12 +261,15 @@ export default function InternshipCard({
     },
   };
 
-  const workMode =
-    mode === "remote"
-      ? "Remote"
-      : mode === "hybrid"
-        ? "Hybrid"
-        : "On-site";
+  const workMode = formatWorkMode(mode);
+  const displayLocation = formatLocation(location, mode);
+  const router = useRouter();
+
+  const handleOpenDetails = () => {
+    if (isTopCard && internship?.id) {
+      router.push(`/student/internships/${internship.id}`);
+    }
+  };
 
   return (
     <motion.div
@@ -293,10 +292,21 @@ export default function InternshipCard({
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.7}
       onDragEnd={handleDragEnd}
+      onTap={isTopCard ? handleOpenDetails : undefined}
+      role={isTopCard ? "button" : undefined}
+      tabIndex={isTopCard ? 0 : -1}
+      aria-label={isTopCard ? `View details for ${roleTitle} at ${companyName}` : undefined}
+      title={isTopCard ? "Click to view internship details" : undefined}
+      onKeyDown={(e) => {
+        if (isTopCard && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          handleOpenDetails();
+        }
+      }}
       whileTap={isTopCard ? { cursor: "grabbing" } : {}}
-      className={`absolute top-0 left-0 w-full h-full bg-white rounded-2xl shadow-xl shadow-black/8 border border-gray-100 overflow-hidden select-none flex flex-col justify-between ${
+      className={`absolute top-0 left-0 w-full h-full bg-white rounded-2xl shadow-xl shadow-black/8 border border-gray-100 overflow-hidden select-none flex flex-col justify-between group transition-colors ${
         isTopCard
-          ? "cursor-grab active:cursor-grabbing"
+          ? "cursor-pointer hover:border-[#4B9C93]/40 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]/30"
           : "pointer-events-none"
       }`}
     >
@@ -379,7 +389,7 @@ export default function InternshipCard({
       <div className="px-5 sm:px-6 pb-4 shrink-0 flex flex-col">
         <div>
           {/* Role and company */}
-          <h2 className="text-base sm:text-lg font-bold text-gray-900 leading-snug truncate">
+          <h2 className="text-base sm:text-lg font-bold text-gray-900 leading-snug truncate group-hover:text-[#4B9C93] transition-colors">
             {roleTitle}
           </h2>
 
@@ -390,14 +400,16 @@ export default function InternshipCard({
           {/* Metadata row */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600 mb-2">
             <span className="inline-flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-              <span className="truncate">{location || "Remote"}</span>
-            </span>
-
-            <span className="inline-flex items-center gap-1.5">
               <Monitor className="w-3.5 h-3.5 text-gray-400 shrink-0" />
               <span>{workMode}</span>
             </span>
+
+            {displayLocation && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                <span className="truncate">{displayLocation}</span>
+              </span>
+            )}
 
             <span className="inline-flex items-center gap-1.5">
               <Wallet className="w-3.5 h-3.5 text-gray-400 shrink-0" />
@@ -410,30 +422,6 @@ export default function InternshipCard({
             </span>
           </div>
 
-<<<<<<< Updated upstream
-          {/* Description */}
-          <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed mb-2.5 line-clamp-2">
-            <span className="text-gray-400 mr-1">📋</span>
-            {description || "No description available."}
-          </p>
-
-          {/* Skills tags */}
-          <div className="flex flex-wrap gap-1.5 mb-2.5">
-            {skills.slice(0, 6).map((skill) => (
-              <span
-                key={skill}
-                className="text-[11px] font-semibold text-[#4B9C93] bg-[#E6F7F3] px-2.5 py-0.5 rounded-full"
-              >
-                {skill}
-              </span>
-            ))}
-            {skills.length > 6 && (
-              <span className="text-[11px] text-gray-400 self-center">
-                +{skills.length - 6}
-              </span>
-            )}
-          </div>
-=======
           {/* Description (omitted when empty/absent/invalid) */}
           {Boolean(cleanDescription) && (
             <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed mb-2.5 line-clamp-2">
@@ -527,7 +515,6 @@ export default function InternshipCard({
               )}
             </div>
           )}
->>>>>>> Stashed changes
         </div>
 
         {/* Footer */}
