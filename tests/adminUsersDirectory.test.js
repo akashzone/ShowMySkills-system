@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminController } from "../api/src/controllers/adminController.js";
 import { User } from "../api/src/models/User.js";
+import adminRoutes from "../api/src/routes/adminRoutes.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,45 +26,46 @@ const createMockResponse = () => {
   return res;
 };
 
-// 1. Authorization check
+// 1. Authorization check - uses the real admin router middleware chain
 test("Admin authorization: Only authorized administrators can access users directory", () => {
-  const requireAdminMiddleware = (req, res, next) => {
-    if (!req.user || req.user.role !== "admin") {
-      return res.status(403).json({
-        success: false,
-        message: "Access denied: Core admin privileges required",
-      });
-    }
-    next();
+  const globalLayers = adminRoutes.stack.filter((layer) => !layer.route);
+  const middlewareNames = globalLayers.map((layer) => layer.name);
+
+  assert.ok(middlewareNames.indexOf("authMiddleware") < middlewareNames.indexOf("requireAdmin"));
+
+  const requireAdminLayer = globalLayers.find((layer) => layer.name === "requireAdmin");
+  assert(requireAdminLayer, "Admin router must install the requireAdmin guard");
+
+  const invokeGuard = (user) => {
+    const result = { status: 200, nextCalled: false };
+    const res = {
+      status(code) {
+        result.status = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+    requireAdminLayer.handle({ user }, res, () => {
+      result.nextCalled = true;
+    });
+    return result;
   };
 
-  const studentReq = { user: { id: "std-1", role: "student", email: "student@test.com" } };
-  const companyReq = { user: { id: "com-1", role: "company", email: "company@test.com" } };
-  const adminReq = { user: { id: "adm-1", role: "admin", email: "admin@test.com" } };
+  const student = invokeGuard({ id: "std-1", role: "student", email: "student@test.com" });
+  const company = invokeGuard({ id: "com-1", role: "company", email: "company@test.com" });
+  const missing = invokeGuard(null);
+  const admin = invokeGuard({ id: "adm-1", role: "admin", email: "admin@test.com" });
 
-  let studentBlocked = false;
-  let companyBlocked = false;
-  let adminAllowed = false;
-
-  requireAdminMiddleware(
-    studentReq,
-    { status: (code) => ({ json: () => { if (code === 403) studentBlocked = true; } }) },
-    () => {}
-  );
-  requireAdminMiddleware(
-    companyReq,
-    { status: (code) => ({ json: () => { if (code === 403) companyBlocked = true; } }) },
-    () => {}
-  );
-  requireAdminMiddleware(
-    adminReq,
-    { status: () => ({ json: () => {} }) },
-    () => { adminAllowed = true; }
-  );
-
-  assert.equal(studentBlocked, true, "Student should be blocked with 403");
-  assert.equal(companyBlocked, true, "Company should be blocked with 403");
-  assert.equal(adminAllowed, true, "Admin should be allowed");
+  assert.equal(student.status, 403);
+  assert.equal(student.nextCalled, false);
+  assert.equal(company.status, 403);
+  assert.equal(company.nextCalled, false);
+  assert.equal(missing.status, 403);
+  assert.equal(missing.nextCalled, false);
+  assert.equal(admin.status, 200);
+  assert.equal(admin.nextCalled, true);
 });
 
 // 2. Student community tags simplification and safe fallback
@@ -71,14 +73,20 @@ test("Student community tags: Default is Regular Student, Ambassador is primary 
   const componentPath = path.resolve(__dirname, "../web/src/components/StudentRoleTag.jsx");
   const componentSource = fs.readFileSync(componentPath, "utf-8");
 
+  // Model defaults and allowed writes
+  const roleTagPath = User.schema.path("roleTag");
+  assert.deepEqual([...roleTagPath.enumValues], ["Regular Student", "Ambassador"]);
+  assert.equal(roleTagPath.defaultValue, "Regular Student");
+
   // Verify component source definitions
   assert(componentSource.includes('"Regular Student"'), "Must define 'Regular Student'");
   assert(componentSource.includes("Ambassador:"), "Must define 'Ambassador'");
   assert(!componentSource.includes('Admin: {'), "Admin must NEVER be defined as a student community tag");
   assert(!componentSource.includes('Maintainer: {'), "Maintainer must be removed");
   assert(!componentSource.includes('Promoter: {'), "Promoter must be removed");
+  assert(!componentSource.includes('Contributor: {'), "Contributor must be removed");
 
-  // Fallback resolver logic (same as in StudentRoleTag.jsx and admin users page)
+  // Shared resolver normalizes legacy stored values for safe display
   const resolveDisplayTag = (rawTag) => {
     const normalized = String(rawTag || "").trim().toLowerCase();
     return normalized === "ambassador" ? "Ambassador" : "Regular Student";
@@ -96,6 +104,43 @@ test("Student community tags: Default is Regular Student, Ambassador is primary 
   // Ambassador honor is preserved
   assert.equal(resolveDisplayTag("Ambassador"), "Ambassador");
   assert.equal(resolveDisplayTag("ambassador"), "Ambassador");
+});
+
+test("Legacy stored tags are normalized on document validation without changing account role", async () => {
+  const legacyStudent = new User({
+    name: "Legacy Student",
+    email: "legacy-student@example.edu",
+    phone: "1000000001",
+    password: "test-password",
+    role: "student",
+    roleTag: "Maintainer",
+  });
+  await legacyStudent.validate();
+  assert.equal(legacyStudent.roleTag, "Regular Student");
+  assert.equal(legacyStudent.role, "student");
+
+  const legacyAdmin = new User({
+    name: "Legacy Admin",
+    email: "legacy-admin@example.edu",
+    phone: "1000000002",
+    password: "test-password",
+    role: "admin",
+    roleTag: "Admin",
+  });
+  await legacyAdmin.validate();
+  assert.equal(legacyAdmin.roleTag, null);
+  assert.equal(legacyAdmin.role, "admin");
+});
+
+test("Registration defaults: Students get Regular Student and non-students get no elevated tag", () => {
+  const userServicePath = path.resolve(__dirname, "../api/src/services/userService.js");
+  const source = fs.readFileSync(userServicePath, "utf-8");
+
+  assert(
+    source.includes("roleTag: role === 'student' ? 'Regular Student' : null"),
+    "Registration must not default students to an elevated community tag"
+  );
+  assert(!source.includes("role === 'admin' ? 'Admin'"));
 });
 
 // 3. Student community tag update enforcement
@@ -134,14 +179,16 @@ test("Student role tag update: Rejects Admin or obsolete tags and only accepts R
   assert.equal(resAdmin.statusCode, 400);
   assert(resAdmin.body.message.includes("Admin is an account role, not a community tag"));
 
-  // Test B: Obsolete tag rejected
-  const resMaintainer = createMockResponse();
-  await adminController.updateRoleTag(
-    { params: { id: "std-1" }, body: { roleTag: "Maintainer" } },
-    resMaintainer,
-    () => {}
-  );
-  assert.equal(resMaintainer.statusCode, 400);
+  // Test B: Obsolete tags rejected
+  for (const legacyTag of ["Maintainer", "Promoter", "Contributor"]) {
+    const resLegacy = createMockResponse();
+    await adminController.updateRoleTag(
+      { params: { id: "std-1" }, body: { roleTag: legacyTag } },
+      resLegacy,
+      () => {}
+    );
+    assert.equal(resLegacy.statusCode, 400, `${legacyTag} must not be assignable`);
+  }
 
   // Test C: Valid Ambassador honor accepted
   const resAmbassador = createMockResponse();
@@ -162,6 +209,39 @@ test("Student role tag update: Rejects Admin or obsolete tags and only accepts R
   );
   assert.equal(resRegular.statusCode, 200);
   assert.equal(resRegular.body.data.roleTag, "Regular Student");
+
+  // Test E: Legacy "Regular" input is normalized to the supported default
+  const resRegularAlias = createMockResponse();
+  await adminController.updateRoleTag(
+    { params: { id: "std-1" }, body: { roleTag: "Regular" } },
+    resRegularAlias,
+    () => {}
+  );
+  assert.equal(resRegularAlias.statusCode, 200);
+  assert.equal(resRegularAlias.body.data.roleTag, "Regular Student");
+});
+
+test("Community tags cannot be assigned to non-student accounts", async (t) => {
+  const origFindOneAndUpdate = User.findOneAndUpdate;
+  const origFindById = User.findById;
+
+  User.findOneAndUpdate = () => ({ select: async () => null });
+  User.findById = () => ({ select: async () => ({ role: "company" }) });
+
+  t.after(() => {
+    User.findOneAndUpdate = origFindOneAndUpdate;
+    User.findById = origFindById;
+  });
+
+  const res = createMockResponse();
+  await adminController.updateRoleTag(
+    { params: { id: "company-1" }, body: { roleTag: "Ambassador" } },
+    res,
+    () => {}
+  );
+
+  assert.equal(res.statusCode, 400);
+  assert(res.body.message.includes("Community tags apply strictly to students"));
 });
 
 // 4. Role and community tag separation
@@ -169,7 +249,9 @@ test("Role and community tag separation: Tag update does not modify account role
   const origFindOneAndUpdate = User.findOneAndUpdate;
 
   let capturedUpdate = null;
+  let capturedQuery = null;
   User.findOneAndUpdate = (query, update) => {
+    capturedQuery = query;
     capturedUpdate = update;
     return {
       select: async () => ({
@@ -192,12 +274,13 @@ test("Role and community tag separation: Tag update does not modify account role
   );
 
   assert.equal(res.statusCode, 200);
+  assert.deepEqual(capturedQuery, { _id: "std-1", role: "student" });
   assert.equal(capturedUpdate.$set.role, undefined, "Account role must NOT be modified by roleTag endpoint");
   assert.equal(capturedUpdate.$set.roleTag, "Ambassador");
 });
 
-// 5. Account role tabs: All Users, Students, Companies, Admins (No Colleges tab)
-test("Account-role tabs: Filter supports all, student, company, admin; colleges appears in all", async (t) => {
+// 5. Account role tabs: All Users, Students, Companies, Admins (No Colleges category)
+test("Account-role tabs: Filter supports all, student, company, admin; college is not a category", async (t) => {
   const origFind = User.find;
   const origCount = User.countDocuments;
   let capturedFilter = null;
@@ -240,6 +323,11 @@ test("Account-role tabs: Filter supports all, student, company, admin; colleges 
   const resAdmin = createMockResponse();
   await adminController.getUsers({ query: { role: "admin" } }, resAdmin, () => {});
   assert.equal(capturedFilter.role, "admin");
+
+  // E. Colleges are not a selectable category; the parameter must not become a filter
+  const resCollege = createMockResponse();
+  await adminController.getUsers({ query: { role: "college" } }, resCollege, () => {});
+  assert.equal(capturedFilter.role, undefined, "College must not be a directory category filter");
 });
 
 // 6. Pass-out year filtering
@@ -276,14 +364,69 @@ test("Pass-out year filter: Correctly filters by graduationYear or unspecified y
   );
   assert.equal(capturedFilter.graduationYear, 2026);
 
-  // Missing / unspecified year filter
-  const resMissing = createMockResponse();
-  await adminController.getUsers(
-    { query: { role: "student", graduationYear: "missing" } },
-    resMissing,
-    () => {}
-  );
-  assert.deepEqual(capturedFilter.graduationYear, { $in: [null, undefined, 0] });
+  // Missing / unspecified year aliases
+  for (const value of ["missing", "none", "unspecified"]) {
+    const resMissing = createMockResponse();
+    await adminController.getUsers(
+      { query: { role: "student", graduationYear: value } },
+      resMissing,
+      () => {}
+    );
+    assert.deepEqual(capturedFilter.graduationYear, { $in: [null, undefined, 0] });
+  }
+
+  // "All" and invalid values must not constrain the query
+  for (const value of ["all", "not-a-year"]) {
+    const resNoFilter = createMockResponse();
+    await adminController.getUsers(
+      { query: { role: "student", graduationYear: value } },
+      resNoFilter,
+      () => {}
+    );
+    assert.equal(capturedFilter.graduationYear, undefined);
+  }
+});
+
+// 6b. The stored graduationYear is present in the safe admin-only directory response
+test("Pass-out year API response: graduationYear is returned without secrets", async (t) => {
+  const origFind = User.find;
+  const origCount = User.countDocuments;
+
+  User.find = () => ({
+    select: (projection) => {
+      assert(projection.includes("-password"));
+      assert(projection.includes("-refreshTokens"));
+      return {
+        sort: () => ({
+          skip: () => ({
+            limit: async () => [
+              {
+                _id: "std-1",
+                name: "Aisha",
+                role: "student",
+                roleTag: "Regular Student",
+                graduationYear: 2027,
+              },
+            ],
+          }),
+        }),
+      };
+    },
+  });
+  User.countDocuments = async () => 1;
+
+  t.after(() => {
+    User.find = origFind;
+    User.countDocuments = origCount;
+  });
+
+  const res = createMockResponse();
+  await adminController.getUsers({ query: { role: "student" } }, res, () => {});
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data[0].graduationYear, 2027);
+  assert.equal(res.body.data[0].password, undefined);
+  assert.equal(res.body.data[0].refreshTokens, undefined);
 });
 
 // 7. Community tag filter in Students tab
@@ -329,6 +472,15 @@ test("Community tag filter: Filters by Regular Student (including legacy aliases
     () => {}
   );
   assert.equal(capturedFilter.roleTag, "Ambassador");
+
+  // Unsupported values are ignored rather than becoming arbitrary Mongo filters
+  const resUnsupported = createMockResponse();
+  await adminController.getUsers(
+    { query: { role: "student", roleTag: "Admin" } },
+    resUnsupported,
+    () => {}
+  );
+  assert.equal(capturedFilter.roleTag, undefined);
 });
 
 // 8. Safe projection: secrets never exposed
@@ -365,8 +517,66 @@ test("Security check: Sensitive credentials, refreshTokens, and OTPs are strictl
   assert(capturedProjection.includes("-passwordResetOtp"), "Must exclude password reset OTP");
 });
 
+// 8b. Search, status, community tag and pass-out year filters combine predictably
+test("Directory filters: Search, status, tag and pass-out year combine without collisions", async (t) => {
+  const origFind = User.find;
+  const origCount = User.countDocuments;
+  let capturedFilter = null;
+
+  User.find = (filter) => {
+    capturedFilter = filter;
+    return {
+      select: () => ({
+        sort: () => ({
+          skip: () => ({
+            limit: async () => [],
+          }),
+        }),
+      }),
+    };
+  };
+  User.countDocuments = async () => 0;
+
+  t.after(() => {
+    User.find = origFind;
+    User.countDocuments = origCount;
+  });
+
+  const res = createMockResponse();
+  await adminController.getUsers(
+    {
+      query: {
+        role: "student",
+        roleTag: "Regular Student",
+        graduationYear: "2026",
+        status: "verified",
+        search: "aisha",
+        page: "2",
+        limit: "10",
+      },
+    },
+    res,
+    () => {}
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(capturedFilter.role, "student");
+  assert.equal(capturedFilter.graduationYear, 2026);
+  assert(capturedFilter.roleTag.$in.includes("Regular Student"));
+  assert.equal(capturedFilter.$and.length, 2);
+  assert(capturedFilter.$and[0].$or.some((condition) => condition.emailVerified === true));
+  assert(
+    capturedFilter.$and[1].$or.some(
+      (condition) => condition.name instanceof RegExp && condition.name.test("Aisha")
+    )
+  );
+  assert.equal(res.body.pagination.page, 2);
+  assert.equal(res.body.pagination.limit, 10);
+});
+
 // 9. Web Client API helper
-test("adminService.getUserDirectory: correctly handles query parameters and maps paginated response", async () => {
+test("adminService.getUserDirectory: correctly handles query parameters and maps paginated response", async (t) => {
+  const originalFetch = globalThis.fetch;
   let calledEndpoint = "";
   globalThis.fetch = async (url) => {
     calledEndpoint = url;
@@ -399,6 +609,10 @@ test("adminService.getUserDirectory: correctly handles query parameters and maps
   assert(calledEndpoint.includes("role=student"));
   assert(calledEndpoint.includes("roleTag=Ambassador"));
   assert(calledEndpoint.includes("graduationYear=2025"));
+
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
 });
 
 // 10. Page UI cleanup and layout requirements
@@ -431,5 +645,21 @@ test("Page UI cleanup: Verifies removal of sidebar box, heading subtitle, banner
   // Filter conditions: Tag and Pass-out year filters shown strictly in Students tab
   assert(usersPageSource.includes("isStudentTab &&"));
   assert(usersPageSource.includes("Pass-out:"));
-});
+  assert(usersPageSource.includes("No accounts found"), "Empty state must be visible when no accounts match");
 
+  // Assignment options and filters only expose supported community tags
+  assert(usersPageSource.includes('value: "Regular Student", label: "Regular Students"'));
+  assert(usersPageSource.includes('value: "Ambassador", label: "Ambassadors"'));
+  for (const legacyTag of ["Admin", "Maintainer", "Promoter", "Contributor"]) {
+    assert(
+      !usersPageSource.includes(`<option value="${legacyTag}">`),
+      `${legacyTag} must not be an assignable student tag`
+    );
+  }
+
+  // Admin dashboard copy must not advertise obsolete elevated tags
+  const dashboardPath = path.resolve(__dirname, "../web/src/app/admin/dashboard/page.jsx");
+  const dashboardSource = fs.readFileSync(dashboardPath, "utf-8");
+  assert(!dashboardSource.includes("Admin, Maintainer, Promoter, Contributor, or Ambassador"));
+  assert(dashboardSource.includes("Regular Student or Ambassador"));
+});

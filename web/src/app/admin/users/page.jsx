@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import Link from "next/link";
+import { useState, useEffect, useCallback } from "react";
 import {
   Users,
   Search,
@@ -20,7 +19,7 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
-import StudentRoleTag from "@/components/StudentRoleTag";
+import StudentRoleTag, { resolveStudentRoleTag } from "@/components/StudentRoleTag";
 import { adminService } from "@/services/apiClient";
 
 // Account role tabs: strictly All Users, Students, Companies, Admins (No Colleges tab)
@@ -40,7 +39,7 @@ const ROLE_BADGES = {
 
 // Simplified student community honor options: Regular Student (default) and Ambassador (primary honor)
 const STUDENT_TAG_OPTIONS = [
-  { value: "all", label: "All Community Tags" },
+  { value: "all", label: "All" },
   { value: "Regular Student", label: "Regular Students" },
   { value: "Ambassador", label: "Ambassadors" },
 ];
@@ -65,6 +64,7 @@ export default function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = useState("all"); // "all" | "verified" | "unverified"
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState("");
+  const [updatingTag, setUpdatingTag] = useState(null);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [pagination, setPagination] = useState({
@@ -116,9 +116,8 @@ export default function AdminUsersPage() {
             u.companyProfile?.isVerified
           );
 
-          // Existing accounts with obsolete tags (Admin, Maintainer, etc.) safely display as Regular Student
-          const rawTag = String(u.roleTag || "").trim().toLowerCase();
-          const displayTag = rawTag === "ambassador" ? "Ambassador" : "Regular Student";
+          // Legacy community tags are grouped with Regular Student without changing role/permissions.
+          const displayTag = resolveStudentRoleTag(u.roleTag);
 
           return {
             id: u._id || u.id || `user-${i + 1}`,
@@ -189,23 +188,34 @@ export default function AdminUsersPage() {
     fetchUsers();
   }, [fetchUsers]);
 
-  // Handle student community tag change (strictly Regular Student or Ambassador)
+  // Handle student community tag change (strictly Regular Student or Ambassador).
+  // The account role is never touched; a failed request restores the previous tag.
   const handleTagChange = async (studentId, newTag) => {
+    const target = users.find((s) => s.id === studentId);
+    const previousTag = target?.roleTag;
+    if (!target || !previousTag || previousTag === newTag) return;
+
+    setUpdatingTag(studentId);
     setUsers((prev) =>
-      prev.map((s) => {
-        if (s.id === studentId) {
-          return { ...s, roleTag: newTag };
-        }
-        return s;
-      })
+      prev.map((s) => (s.id === studentId ? { ...s, roleTag: newTag } : s))
     );
+
     try {
-      await adminService.updateRoleTag(studentId, newTag);
-      const target = users.find((s) => s.id === studentId);
-      setToastMessage(`Assigned '${newTag}' to ${target?.name || "Student"}`);
-      setTimeout(() => setToastMessage(""), 4000);
+      const response = await adminService.updateRoleTag(studentId, newTag);
+      const confirmedTag = response?.data?.roleTag || newTag;
+      setUsers((prev) =>
+        prev.map((s) => (s.id === studentId ? { ...s, roleTag: confirmedTag } : s))
+      );
+      setToastMessage(`Assigned '${confirmedTag}' to ${target.name}`);
+      // A filtered view may no longer contain this student after the update.
+      await fetchUsers();
     } catch {
+      setUsers((prev) =>
+        prev.map((s) => (s.id === studentId ? { ...s, roleTag: previousTag } : s))
+      );
       setToastMessage("Failed to update student tag");
+    } finally {
+      setUpdatingTag(null);
       setTimeout(() => setToastMessage(""), 4000);
     }
   };
@@ -629,8 +639,9 @@ export default function AdminUsersPage() {
                               <select
                                 value={st.roleTag}
                                 onChange={(e) => handleTagChange(st.id, e.target.value)}
+                                disabled={updatingTag === st.id}
                                 aria-label={`Assign honor for ${st.name}`}
-                                className="text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-[#4B9C93] focus:ring-1 focus:ring-[#4B9C93] shadow-2xs cursor-pointer"
+                                className="text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-[#4B9C93] focus:ring-1 focus:ring-[#4B9C93] shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 <option value="Regular Student">Regular Student</option>
                                 <option value="Ambassador">Ambassador</option>

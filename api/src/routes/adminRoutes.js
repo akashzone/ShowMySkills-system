@@ -65,7 +65,7 @@ router.get('/overview', adminController.getOverview);
  * /api/admin/users:
  *   get:
  *     summary: Manage platform users across all account roles with filtering
- *     description: Paginated directory of platform accounts across all roles (students, companies, admins) with community tag, pass-out year, status, and search filters.
+ *     description: Paginated directory of platform accounts across selectable roles (students, companies, admins) with community tag, pass-out year, status, and search filters. College accounts remain visible under All Users but are not a separate category.
  *     security:
  *       - bearerAuth: []
  *     tags:
@@ -81,7 +81,7 @@ router.get('/overview', adminController.getOverview);
  *         schema:
  *           type: string
  *           enum: [all, student, company, admin]
- *         description: Account role filter (omit or 'all' for all platform roles)
+ *         description: Selectable account role filter (omit or 'all' for every account, including legacy college accounts)
  *       - in: query
  *         name: roleTag
  *         schema:

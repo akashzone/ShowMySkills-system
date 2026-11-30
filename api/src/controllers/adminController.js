@@ -65,31 +65,32 @@ export const adminController = {
 
       const filter = {};
 
-      // 1. Role filter: when 'all', empty, or omitted, do not restrict role (shows all platform accounts)
+      // 1. Role filter: when 'all', empty, or omitted, do not restrict role.
+      // Colleges are not a selectable directory category; college accounts remain visible in All Users.
       if (role && role.toLowerCase() !== 'all') {
         const normalizedRole = role.toLowerCase().trim();
-        const validRoles = ['student', 'company', 'college', 'admin'];
+        const validRoles = ['student', 'company', 'admin'];
         if (validRoles.includes(normalizedRole)) {
           filter.role = normalizedRole;
         }
       }
 
       // 2. Student community tag filter (Regular Student vs Ambassador)
-      if (roleTag && roleTag !== 'All' && roleTag !== 'all') {
-        if (roleTag === 'Regular Student' || roleTag === 'Regular') {
-          // Matches Regular Student as well as legacy obsolete tags that map to Regular Student
+      if (roleTag && String(roleTag).toLowerCase() !== 'all') {
+        const normalizedTag = String(roleTag).trim().toLowerCase();
+        if (normalizedTag === 'regular student' || normalizedTag === 'regular') {
+          // Legacy community values are grouped with regular students for safe display/filtering.
           filter.roleTag = {
             $in: ['Regular Student', 'Regular', 'Admin', 'Maintainer', 'Promoter', 'Contributor', null],
           };
-        } else if (roleTag === 'Ambassador') {
+        } else if (normalizedTag === 'ambassador') {
           filter.roleTag = 'Ambassador';
-        } else {
-          filter.roleTag = roleTag;
         }
       }
 
-      // 3. Pass-out / graduation year filter (Students tab)
-      if (graduationYear && graduationYear !== 'All' && graduationYear !== 'all') {
+      // 3. Pass-out / graduation year filter. Uses the stored User.graduationYear
+      // field, which is included in the safe admin-only directory projection below.
+      if (graduationYear && String(graduationYear).toLowerCase() !== 'all') {
         if (
           graduationYear === 'missing' ||
           graduationYear === 'none' ||
