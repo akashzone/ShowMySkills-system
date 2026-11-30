@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Users,
   Search,
@@ -55,10 +56,25 @@ const GRADUATION_YEAR_OPTIONS = [
   { value: "missing", label: "Not Specified" },
 ];
 
-export default function AdminUsersPage() {
+function AdminUsersContent() {
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role")?.toLowerCase();
+  const initialRole = ["student", "company", "admin"].includes(roleParam) ? roleParam : "all";
+
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeRole, setActiveRole] = useState("all"); // "all" | "student" | "company" | "admin"
+  const [activeRole, setActiveRole] = useState(initialRole); // "all" | "student" | "company" | "admin"
+
+  // Sync active tab if query parameters change (e.g. from dashboard links or back/forward)
+  useEffect(() => {
+    const currentParam = searchParams.get("role")?.toLowerCase();
+    if (currentParam && ["student", "company", "admin"].includes(currentParam)) {
+      setActiveRole(currentParam);
+      setPage(1);
+    } else if (!currentParam || currentParam === "all") {
+      setActiveRole("all");
+    }
+  }, [searchParams]);
   const [selectedTagFilter, setSelectedTagFilter] = useState("all"); // "all" | "Regular Student" | "Ambassador"
   const [selectedYearFilter, setSelectedYearFilter] = useState("all"); // "all" | "2026" | "missing" etc.
   const [statusFilter, setStatusFilter] = useState("all"); // "all" | "verified" | "unverified"
@@ -727,5 +743,19 @@ export default function AdminUsersPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function AdminUsersPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F7F9F9] flex items-center justify-center p-8 text-sm font-semibold text-gray-500">
+          Loading user directory...
+        </div>
+      }
+    >
+      <AdminUsersContent />
+    </Suspense>
   );
 }

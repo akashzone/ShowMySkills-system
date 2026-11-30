@@ -428,3 +428,74 @@ test("Dashboard UI: focuses on overview metrics and the three work queues, with 
   assert(dashboardSource.includes("No pending verifications"));
   assert(dashboardSource.includes("No active tickets"));
 });
+
+// ─────────────────────────────────────────────────────────────
+// 7. OVERVIEW METRICS NAVIGATION & USER DIRECTORY ROLE QUERY
+// ─────────────────────────────────────────────────────────────
+
+test("Overview metrics navigation: cards link to filtered directories and are keyboard-accessible", () => {
+  // Re-read file to verify current source
+  const currentDashboardSource = fs.readFileSync(dashboardPath, "utf-8");
+
+  // Active Students links to /admin/users?role=student
+  assert(
+    currentDashboardSource.includes('href="/admin/users?role=student"'),
+    "Active Students card must link to /admin/users?role=student"
+  );
+  assert(
+    currentDashboardSource.includes('aria-label="View Active Students in directory"'),
+    "Active Students card must be keyboard-accessible with an aria-label"
+  );
+
+  // Companies links to /admin/users?role=company
+  assert(
+    currentDashboardSource.includes('href="/admin/users?role=company"'),
+    "Companies card must link to /admin/users?role=company"
+  );
+  assert(
+    currentDashboardSource.includes('aria-label="View Companies in directory"'),
+    "Companies card must be keyboard-accessible with an aria-label"
+  );
+
+  // Open Internships links to /admin/internships
+  assert(
+    currentDashboardSource.includes('href="/admin/internships"'),
+    "Open Internships card must link to /admin/internships"
+  );
+  assert(
+    currentDashboardSource.includes('aria-label="View Open Internships listings"'),
+    "Open Internships card must be keyboard-accessible with an aria-label"
+  );
+
+  // Affordances indicating clickability (cursor-pointer, hover transitions, focus-visible)
+  assert(currentDashboardSource.includes("focus-visible:ring-2"));
+  assert(currentDashboardSource.includes("cursor-pointer"));
+  assert(currentDashboardSource.includes("View →"));
+});
+
+test("User directory: reads role query param and activates matching tab or defaults to All Users", () => {
+  const usersPath = path.resolve(__dirname, "../web/src/app/admin/users/page.jsx");
+  const usersPageSource = fs.readFileSync(usersPath, "utf-8");
+
+  // Verifies useSearchParams usage and Suspense wrapper
+  assert(usersPageSource.includes("useSearchParams"), "Directory page must use useSearchParams");
+  assert(usersPageSource.includes("<Suspense"), "Directory page must wrap content in Suspense");
+
+  // Reads role param
+  assert(
+    usersPageSource.includes('searchParams.get("role")'),
+    "Directory must read searchParams.get('role')"
+  );
+
+  // Fallback to 'all' for direct navigation to /admin/users
+  assert(
+    usersPageSource.includes('roleParam : "all"') || usersPageSource.includes('roleQuery : "all"'),
+    "Directory must fallback to 'all' tab for direct navigation without role query"
+  );
+
+  // Syncs tab when role query param changes
+  assert(
+    usersPageSource.includes("setActiveRole(currentParam)"),
+    "Directory must update activeRole to query role"
+  );
+});

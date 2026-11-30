@@ -281,64 +281,88 @@ export default function AdminDashboardPage() {
           {/* Overview Metrics Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             {/* 1. Active Students */}
-            <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-xs flex flex-col justify-between">
+            <Link
+              href="/admin/users?role=student"
+              aria-label="View Active Students in directory"
+              className="bg-white rounded-2xl p-5 border border-gray-100 shadow-xs flex flex-col justify-between hover:border-[#4B9C93]/50 hover:shadow-md transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B9C93] cursor-pointer block"
+            >
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Active Students
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider group-hover:text-[#4B9C93] transition-colors flex items-center gap-1">
+                  <span>Active Students</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-[#4B9C93]" />
                 </span>
-                <div className="w-9 h-9 rounded-xl bg-[#E6F7F3] text-[#4B9C93] flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#E6F7F3] text-[#4B9C93] flex items-center justify-center transition-transform group-hover:scale-105">
                   <Users className="w-5 h-5" />
                 </div>
               </div>
               <div>
-                <div className="text-3xl font-extrabold text-gray-900">
+                <div className="text-3xl font-extrabold text-gray-900 group-hover:text-[#0F5A51] transition-colors">
                   {metricsLoading ? "—" : (metrics.activeStudents ?? 0).toLocaleString()}
                 </div>
-                <div className="text-xs text-emerald-600 font-semibold mt-1">
-                  Enrolled (graduating ≥ {currentCalendarYear})
+                <div className="text-xs text-emerald-600 font-semibold mt-1 flex items-center justify-between">
+                  <span>Enrolled (graduating ≥ {currentCalendarYear})</span>
+                  <span className="text-[11px] text-[#4B9C93] font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                    View →
+                  </span>
                 </div>
               </div>
-            </div>
+            </Link>
 
             {/* 2. Companies */}
-            <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-xs flex flex-col justify-between">
+            <Link
+              href="/admin/users?role=company"
+              aria-label="View Companies in directory"
+              className="bg-white rounded-2xl p-5 border border-gray-100 shadow-xs flex flex-col justify-between hover:border-blue-300 hover:shadow-md transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer block"
+            >
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Companies
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider group-hover:text-blue-600 transition-colors flex items-center gap-1">
+                  <span>Companies</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blue-600" />
                 </span>
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center transition-transform group-hover:scale-105">
                   <Building2 className="w-5 h-5" />
                 </div>
               </div>
               <div>
-                <div className="text-3xl font-extrabold text-gray-900">
+                <div className="text-3xl font-extrabold text-gray-900 group-hover:text-blue-700 transition-colors">
                   {metricsLoading ? "—" : (metrics.totalCompanies ?? 0).toLocaleString()}
                 </div>
-                <div className="text-xs text-blue-600 font-semibold mt-1">
-                  Registered company accounts
+                <div className="text-xs text-blue-600 font-semibold mt-1 flex items-center justify-between">
+                  <span>Registered company accounts</span>
+                  <span className="text-[11px] text-blue-600 font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                    View →
+                  </span>
                 </div>
               </div>
-            </div>
+            </Link>
 
             {/* 3. Open Internships */}
-            <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-xs flex flex-col justify-between">
+            <Link
+              href="/admin/internships"
+              aria-label="View Open Internships listings"
+              className="bg-white rounded-2xl p-5 border border-gray-100 shadow-xs flex flex-col justify-between hover:border-purple-300 hover:shadow-md transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 cursor-pointer block"
+            >
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Open Internships
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider group-hover:text-purple-600 transition-colors flex items-center gap-1">
+                  <span>Open Internships</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-purple-600" />
                 </span>
-                <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center transition-transform group-hover:scale-105">
                   <Briefcase className="w-5 h-5" />
                 </div>
               </div>
               <div>
-                <div className="text-3xl font-extrabold text-gray-900">
+                <div className="text-3xl font-extrabold text-gray-900 group-hover:text-purple-700 transition-colors">
                   {metricsLoading ? "—" : (metrics.openInternships ?? 0).toLocaleString()}
                 </div>
-                <div className="text-xs text-purple-600 font-semibold mt-1">
-                  Active listings accepting applications
+                <div className="text-xs text-purple-600 font-semibold mt-1 flex items-center justify-between">
+                  <span>Active listings accepting applications</span>
+                  <span className="text-[11px] text-purple-600 font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                    View →
+                  </span>
                 </div>
               </div>
-            </div>
+            </Link>
 
             {/* 4. Applications */}
             <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-xs flex flex-col justify-between">
