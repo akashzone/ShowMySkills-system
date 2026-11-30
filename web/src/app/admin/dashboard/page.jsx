@@ -22,6 +22,10 @@ import StudentRoleTag, {
 } from "@/components/StudentRoleTag";
 import { adminService } from "@/services/apiClient";
 
+// Only these two student community tags may be filtered or assigned here.
+// Legacy stored values are normalized before they reach these controls.
+const COMMUNITY_TAG_OPTIONS = ["Regular Student", "Ambassador"];
+
 export default function AdminDashboardPage() {
   const [verifications, setVerifications] = useState([]);
   const [adminApplications, setAdminApplications] = useState([]);
@@ -29,6 +33,7 @@ export default function AdminDashboardPage() {
   const [selectedTagFilter, setSelectedTagFilter] = useState("all");
   const [studentSearch, setStudentSearch] = useState("");
   const [tagToast, setTagToast] = useState("");
+  const [updatingTag, setUpdatingTag] = useState(null);
   const [adminActionToast, setAdminActionToast] = useState("");
   const [overview, setOverview] = useState({
     totalStudents: 0,
@@ -72,7 +77,7 @@ export default function AdminDashboardPage() {
     };
   }, []);
 
-  const tagOptions = Object.keys(STUDENT_ROLE_TAGS);
+  const tagOptions = COMMUNITY_TAG_OPTIONS;
 
   const handleApproveAdminApp = async (appId) => {
     const targetApp = adminApplications.find((a) => a.id === appId);
@@ -120,6 +125,7 @@ export default function AdminDashboardPage() {
     const previousTag = targetStudent?.tag;
     if (!targetStudent || !previousTag || previousTag === newTag) return;
 
+    setUpdatingTag(studentId);
     setStudents((prev) =>
       prev.map((s) => (s.id === studentId ? { ...s, tag: newTag } : s))
     );
@@ -135,8 +141,10 @@ export default function AdminDashboardPage() {
         prev.map((s) => (s.id === studentId ? { ...s, tag: previousTag } : s))
       );
       setTagToast("Failed to update student tag");
+    } finally {
+      setUpdatingTag(null);
+      setTimeout(() => setTagToast(""), 3500);
     }
-    setTimeout(() => setTagToast(""), 3500);
   };
 
   const filteredStudents = students.filter((s) => {
@@ -391,7 +399,10 @@ export default function AdminDashboardPage() {
                   Student Community Tags Assignment
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Students have a Student account with one community tag: <span className="font-semibold text-gray-700">Regular Student or Ambassador</span>
+                  Every student has a Student account and may have either the{" "}
+                  <span className="font-semibold text-gray-700">Regular Student</span> or{" "}
+                  <span className="font-semibold text-gray-700">Ambassador</span> community tag.
+                  Changing a tag never changes the account role or grants admin access.
                 </p>
               </div>
 
@@ -499,8 +510,9 @@ export default function AdminDashboardPage() {
                           <select
                             value={st.tag}
                             onChange={(e) => handleTagChange(st.id, e.target.value)}
+                            disabled={updatingTag === st.id}
                             aria-label={`Assign tag for ${st.name}`}
-                            className="text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#4B9C93] focus:ring-1 focus:ring-[#4B9C93] shadow-2xs cursor-pointer"
+                            className="text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-[#4B9C93] focus:ring-1 focus:ring-[#4B9C93] shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {tagOptions.map((opt) => (
                               <option key={opt} value={opt}>
