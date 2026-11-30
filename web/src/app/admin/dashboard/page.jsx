@@ -223,7 +223,7 @@ export default function AdminDashboardPage() {
       <DashboardSidebar />
 
       <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative">
-        <DashboardHeader />
+        <DashboardHeader subtitle={null} />
 
         <main className="flex-1 p-6 sm:p-8 max-w-7xl mx-auto w-full">
           {/* Toast Notification Banner */}
@@ -259,9 +259,6 @@ export default function AdminDashboardPage() {
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-black text-gray-900 tracking-tight">Admin Overview</h1>
-              <p className="text-xs text-gray-500 mt-1">
-                Real-time platform activity metrics and operational moderation queues.
-              </p>
             </div>
             <button
               type="button"
@@ -414,12 +411,11 @@ export default function AdminDashboardPage() {
                     <div className="min-w-0">
                       <Link
                         href="/admin/applications"
-                        className="text-base font-bold text-gray-900 hover:text-[#009689] transition-colors flex items-center gap-1 group truncate"
+                        className="text-base font-extrabold text-gray-900 hover:text-[#009689] transition-colors flex items-center gap-1 group truncate"
                       >
                         <span className="truncate">Admin Access Applications</span>
                         <ArrowUpRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity text-[#009689] shrink-0" />
                       </Link>
-                      <p className="text-[11px] text-gray-500 truncate">Core admin credentials review</p>
                     </div>
                   </div>
 
@@ -520,12 +516,11 @@ export default function AdminDashboardPage() {
                     <div className="min-w-0">
                       <Link
                         href="/admin/verifications"
-                        className="text-base font-bold text-gray-900 hover:text-amber-600 transition-colors flex items-center gap-1 group truncate"
+                        className="text-base font-extrabold text-gray-900 hover:text-amber-600 transition-colors flex items-center gap-1 group truncate"
                       >
                         <span className="truncate">Verification & Credential Approvals</span>
                         <ArrowUpRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity text-amber-600 shrink-0" />
                       </Link>
-                      <p className="text-[11px] text-gray-500 truncate">Profile, institution & skill audits</p>
                     </div>
                   </div>
 
@@ -621,12 +616,11 @@ export default function AdminDashboardPage() {
                     <div className="min-w-0">
                       <Link
                         href="/admin/tickets"
-                        className="text-base font-bold text-gray-900 hover:text-indigo-600 transition-colors flex items-center gap-1 group truncate"
+                        className="text-base font-extrabold text-gray-900 hover:text-indigo-600 transition-colors flex items-center gap-1 group truncate"
                       >
                         <span className="truncate">Tickets</span>
                         <ArrowUpRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity text-indigo-600 shrink-0" />
                       </Link>
-                      <p className="text-[11px] text-gray-500 truncate">Helpdesk, user inquiries & replies</p>
                     </div>
                   </div>
 

@@ -70,6 +70,34 @@ test("Dashboard presentation: all three queues have equal visual priority in a b
   assert(dashboardSource.includes("No active tickets. Queue is clear (0)."));
 });
 
+test("Dashboard copy simplification: helper copy is removed and work queues are prioritized", () => {
+  const currentDashboardSource = fs.readFileSync(dashboardPath, "utf-8");
+  const headerPath = path.resolve(__dirname, "../web/src/components/DashboardHeader.jsx");
+  const headerSource = fs.readFileSync(headerPath, "utf-8");
+
+  // Removed helper copy assertions
+  assert(
+    !headerSource.includes("System-wide handles, moderation queue, and network metrics"),
+    "System-wide handles subtitle must be removed"
+  );
+  assert(
+    !currentDashboardSource.includes("Real-time platform activity metrics and operational moderation queues."),
+    "Overview subtitle must be removed"
+  );
+  assert(
+    !currentDashboardSource.includes("Core admin credentials review"),
+    "Admin apps helper copy must be removed"
+  );
+  assert(
+    !currentDashboardSource.includes("Profile, institution & skill audits"),
+    "Verifications helper copy must be removed"
+  );
+  assert(
+    !currentDashboardSource.includes("Helpdesk, user inquiries & replies"),
+    "Tickets helper copy must be removed"
+  );
+});
+
 // ─────────────────────────────────────────────────────────────
 // 2. TICKET STATUSES & STATUS TRANSITIONS
 // ─────────────────────────────────────────────────────────────
