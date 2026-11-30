@@ -112,7 +112,8 @@ export default function PlanComparison({ role = "student", currentPlan }) {
           {plans.map((plan) => {
             const planKey = (plan.planKey || "").toLowerCase();
             const isCurrentPlan = planKey === activePlanKey;
-            const isPro = planKey === "pro" || plan.isPopular;
+            const hasPopularInAudience = plans.some((p) => Boolean(p.isPopular));
+            const isPopular = Boolean(plan.isPopular) || (!hasPopularInAudience && planKey === "pro");
             const isPlus = planKey === "plus";
 
             const formattedPrice = plan.price
@@ -128,13 +129,13 @@ export default function PlanComparison({ role = "student", currentPlan }) {
                 className={`relative bg-white rounded-3xl p-6 sm:p-7 flex flex-col justify-between border transition-all duration-200 overflow-hidden ${
                   isCurrentPlan
                     ? "border-[#4B9C93] ring-1 ring-[#4B9C93]/30 shadow-sm"
-                    : isPro
+                    : isPopular
                     ? "border-gray-200 shadow-md hover:shadow-lg"
                     : "border-gray-100 shadow-sm hover:shadow-md"
                 }`}
               >
-                {/* Refined thin teal accent bar with clean rounded top corners for Pro */}
-                {isPro && (
+                {/* Refined thin teal accent bar with clean rounded top corners for popular tier */}
+                {isPopular && (
                   <div
                     data-testid="pro-top-accent"
                     className="absolute top-0 inset-x-0 h-[3px] bg-[#3D867E]"
@@ -157,7 +158,7 @@ export default function PlanComparison({ role = "student", currentPlan }) {
                     ) : plan.badge ? (
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          isPro
+                          isPopular
                             ? "bg-[#B3EFE6] text-[#0F5A51]"
                             : isPlus
                             ? "bg-[#E6F7F3] text-[#2D7A70]"
@@ -225,14 +226,14 @@ export default function PlanComparison({ role = "student", currentPlan }) {
                     >
                       Current plan
                     </button>
-                  ) : isPro ? (
+                  ) : isPopular ? (
                     <button
                       type="button"
                       onClick={() => handleUpgradeClick(plan.name)}
                       id={`upgrade-btn-${plan.planKey}`}
                       className="w-full py-3 px-4 rounded-xl text-center text-xs sm:text-sm font-semibold bg-[#0F5A51] text-white hover:bg-[#0c4841] active:scale-[0.99] transition-all cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F5A51]"
                     >
-                      {plan.buttonText || "Upgrade to Pro"}
+                      {plan.buttonText || (planKey === "pro" ? "Upgrade to Pro" : `Upgrade to ${plan.name}`)}
                     </button>
                   ) : (
                     <button

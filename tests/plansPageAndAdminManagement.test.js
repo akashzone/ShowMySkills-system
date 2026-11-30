@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 import { Plan, DEFAULT_PLANS } from '../api/src/models/Plan.js';
 import { planController } from '../api/src/controllers/planController.js';
 
@@ -205,4 +206,207 @@ test('Pro Accent Polish: Verified thin accent bar structure without harsh border
   assert.equal(proCardAccent.height, '3px');
   assert.equal(proCardAccent.backgroundColor, '#3D867E');
   assert.equal(proCardAccent.roundedCorners, 'overflow-hidden');
+});
+
+test('Plan controller validation: Price and required fields validation', async () => {
+  const testValidation = async (payload) => {
+    let statusCode = null;
+    let body = null;
+    const res = {
+      status(code) {
+        statusCode = code;
+        return this;
+      },
+      json(data) {
+        body = data;
+        return this;
+      },
+    };
+    await planController.updatePlan({ params: { id: 'student-plus' }, body: payload }, res);
+    return { statusCode, body };
+  };
+
+  // Test 1: Empty name rejected
+  const resEmptyName = await testValidation({ name: '   ' });
+  assert.equal(resEmptyName.statusCode, 400);
+  assert(resEmptyName.body.message.includes('name is required'));
+
+  // Test 2: Negative price rejected
+  const resNegativePrice = await testValidation({ price: '-199' });
+  assert.equal(resNegativePrice.statusCode, 400);
+  assert(resNegativePrice.body.message.includes('cannot be negative'));
+
+  // Test 3: Non-numeric invalid price rejected
+  const resInvalidPrice = await testValidation({ price: 'abc' });
+  assert.equal(resInvalidPrice.statusCode, 400);
+  assert(resInvalidPrice.body.message.includes('valid non-negative number'));
+
+  // Test 4: Empty feature text rejected
+  const resEmptyFeature = await testValidation({
+    features: [{ text: '' }],
+  });
+  assert.equal(resEmptyFeature.statusCode, 400);
+  assert(resEmptyFeature.body.message.includes('Feature row 1 must have non-empty text'));
+
+  // Test 5: Valid price (numeric or placeholder) accepted
+  const resValidPrice = await testValidation({ price: '499' });
+  assert.equal(resValidPrice.statusCode, 200);
+
+  const resPlaceholderPrice = await testValidation({ price: '___' });
+  assert.equal(resPlaceholderPrice.statusCode, 200);
+});
+
+test('Free plan representation: Free plan does not require misleading recurring billing period', () => {
+  const studentFree = Plan.getDefaultPlans('student').find((p) => p.planKey === 'free');
+  const companyFree = Plan.getDefaultPlans('company').find((p) => p.planKey === 'free');
+
+  assert.equal(studentFree.price, '0');
+  assert.notEqual(studentFree.billingPeriod, '/ month', 'Free plan should not be forced into monthly recurring billing');
+  assert.equal(companyFree.price, '0');
+  assert.notEqual(companyFree.billingPeriod, '/ month', 'Company Free plan should not be forced into monthly recurring billing');
+});
+
+test('Audience separation: Student and Company plan configurations remain strictly isolated', () => {
+  const studentPlans = Plan.getDefaultPlans('student');
+  const companyPlans = Plan.getDefaultPlans('company');
+
+  // Verify roles are distinct
+  assert(studentPlans.every((p) => p.role === 'student'));
+  assert(companyPlans.every((p) => p.role === 'company'));
+
+  // Verify feature sets differ by audience
+  const studentFeatures = studentPlans.flatMap((p) => p.features.map((f) => f.text));
+  const companyFeatures = companyPlans.flatMap((p) => p.features.map((f) => f.text));
+
+  assert(studentFeatures.some((f) => f.includes('student skill profile')));
+  assert(!companyFeatures.some((f) => f.includes('student skill profile')));
+
+  assert(companyFeatures.some((f) => f.includes('active internships')));
+  assert(!studentFeatures.some((f) => f.includes('active internships')));
+});
+
+test('Popular tier exclusivity: Setting a popular tier in an audience clears isPopular for that audience and preserves the other audience', () => {
+  // Initial state: Pro is popular for both student and company
+  let allPlans = [
+    { role: 'student', planKey: 'free', isPopular: false },
+    { role: 'student', planKey: 'plus', isPopular: false },
+    { role: 'student', planKey: 'pro', isPopular: true },
+    { role: 'company', planKey: 'free', isPopular: false },
+    { role: 'company', planKey: 'plus', isPopular: false },
+    { role: 'company', planKey: 'pro', isPopular: true },
+  ];
+
+  // Action: Highlight Student Plus as most popular
+  const activeAudience = 'student';
+  const targetKey = 'plus';
+  const checked = true;
+
+  allPlans = allPlans.map((p) => {
+    if (p.role === activeAudience) {
+      const isTarget = p.planKey === targetKey;
+      if (isTarget) return { ...p, isPopular: checked };
+      if (checked) return { ...p, isPopular: false };
+    }
+    return p;
+  });
+
+  // Verify Student audience has exactly one popular tier (Plus)
+  const studentPopular = allPlans.filter((p) => p.role === 'student' && p.isPopular);
+  assert.equal(studentPopular.length, 1);
+  assert.equal(studentPopular[0].planKey, 'plus');
+
+  // Verify Company audience was completely untouched (Pro remains popular)
+  const companyPopular = allPlans.filter((p) => p.role === 'company' && p.isPopular);
+  assert.equal(companyPopular.length, 1);
+  assert.equal(companyPopular[0].planKey, 'pro');
+});
+
+test('Backend updatePlan: Marking a plan popular clears isPopular on sibling plans of the same role without affecting other role', async () => {
+  const origReadyState = mongoose.connection.readyState;
+  const origFindOneAndUpdate = Plan.findOneAndUpdate;
+  const origUpdateMany = Plan.updateMany;
+
+  let updateManyCalledWith = null;
+
+  try {
+    // Simulate connected mongoose
+    Object.defineProperty(mongoose.connection, 'readyState', { value: 1, configurable: true });
+
+    Plan.findOneAndUpdate = async (query, updates, options) => {
+      return {
+        _id: 'mock-student-plus-id',
+        role: 'student',
+        planKey: 'plus',
+        name: 'Plus',
+        isPopular: updates.isPopular,
+      };
+    };
+
+    Plan.updateMany = async (filter, update) => {
+      updateManyCalledWith = { filter, update };
+      return { acknowledged: true, modifiedCount: 1 };
+    };
+
+    let resCode = null;
+    let resData = null;
+    const res = {
+      status(code) {
+        resCode = code;
+        return this;
+      },
+      json(data) {
+        resData = data;
+        return this;
+      },
+    };
+
+    await planController.updatePlan(
+      {
+        params: { id: 'student-plus' },
+        body: { isPopular: true, role: 'student' },
+      },
+      res
+    );
+
+    assert.equal(resCode, 200);
+    assert.equal(resData.success, true);
+    assert.deepEqual(updateManyCalledWith, {
+      filter: { role: 'student', _id: { $ne: 'mock-student-plus-id' } },
+      update: { $set: { isPopular: false } },
+    });
+  } finally {
+    Object.defineProperty(mongoose.connection, 'readyState', { value: origReadyState, configurable: true });
+    Plan.findOneAndUpdate = origFindOneAndUpdate;
+    Plan.updateMany = origUpdateMany;
+  }
+});
+
+test('Public PlanComparison: Highlights the configured popular tier dynamically', () => {
+  const plansWithPlusPopular = [
+    { planKey: 'free', name: 'Free', isPopular: false },
+    { planKey: 'plus', name: 'Plus', isPopular: true },
+    { planKey: 'pro', name: 'Pro', isPopular: false },
+  ];
+
+  const hasPopularInAudience = plansWithPlusPopular.some((p) => Boolean(p.isPopular));
+  assert.equal(hasPopularInAudience, true);
+
+  const getIsPopularTier = (plan) =>
+    Boolean(plan.isPopular) || (!hasPopularInAudience && plan.planKey === 'pro');
+
+  assert.equal(getIsPopularTier(plansWithPlusPopular[0]), false, 'Free should not be popular');
+  assert.equal(getIsPopularTier(plansWithPlusPopular[1]), true, 'Plus should be recognized as popular');
+  assert.equal(getIsPopularTier(plansWithPlusPopular[2]), false, 'Pro should not be popular when Plus is configured popular');
+
+  // Fallback case: if neither has isPopular: true, Pro is the default popular tier
+  const plansNonePopular = [
+    { planKey: 'free', name: 'Free', isPopular: false },
+    { planKey: 'plus', name: 'Plus', isPopular: false },
+    { planKey: 'pro', name: 'Pro', isPopular: false },
+  ];
+  const hasPopularFallback = plansNonePopular.some((p) => Boolean(p.isPopular));
+  const getIsPopularFallback = (plan) =>
+    Boolean(plan.isPopular) || (!hasPopularFallback && plan.planKey === 'pro');
+
+  assert.equal(getIsPopularFallback(plansNonePopular[2]), true, 'Pro should be fallback popular tier when none are set');
 });

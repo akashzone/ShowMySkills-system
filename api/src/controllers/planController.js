@@ -106,6 +106,7 @@ export const planController = {
     try {
       const { id } = req.params;
       const {
+        role,
         name,
         badge,
         price,
@@ -119,40 +120,126 @@ export const planController = {
 
       // Validation
       const updates = {};
-      if (typeof name === 'string' && name.trim()) updates.name = name.trim();
-      if (typeof badge === 'string') updates.badge = badge.trim();
-      if (typeof price === 'string') updates.price = price.trim();
-      if (typeof billingPeriod === 'string') updates.billingPeriod = billingPeriod.trim();
-      if (typeof description === 'string') updates.description = description.trim();
-      if (typeof buttonText === 'string') updates.buttonText = buttonText.trim();
-      if (typeof isPopular === 'boolean') updates.isPopular = isPopular;
-      if (typeof sortOrder === 'number') updates.sortOrder = sortOrder;
 
-      if (Array.isArray(features)) {
-        updates.features = features
-          .filter((f) => f && typeof f.text === 'string' && f.text.trim())
-          .map((f) => ({
-            text: f.text.trim(),
-            included: Boolean(f.included),
-            placeholder: Boolean(f.placeholder),
-          }));
+      if (name !== undefined) {
+        if (typeof name !== 'string' || !name.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: 'Plan name is required and cannot be empty.',
+          });
+        }
+        updates.name = name.trim();
       }
+
+      if (badge !== undefined && typeof badge === 'string') {
+        updates.badge = badge.trim();
+      }
+
+      if (price !== undefined) {
+        const cleanPrice = String(price).replace(/^[₹$\s]+/, '').trim();
+        if (cleanPrice !== '___' && cleanPrice !== '' && cleanPrice.toLowerCase() !== 'free') {
+          const num = Number(cleanPrice);
+          if (isNaN(num)) {
+            return res.status(400).json({
+              success: false,
+              message: 'Invalid price: price must be a valid non-negative number or placeholder (___).',
+            });
+          }
+          if (num < 0) {
+            return res.status(400).json({
+              success: false,
+              message: 'Invalid price: price cannot be negative.',
+            });
+          }
+          updates.price = String(num);
+        } else if (cleanPrice === '___') {
+          updates.price = '___';
+        } else {
+          updates.price = '0';
+        }
+      }
+
+      if (billingPeriod !== undefined && typeof billingPeriod === 'string') {
+        updates.billingPeriod = billingPeriod.trim();
+      }
+
+      if (description !== undefined && typeof description === 'string') {
+        updates.description = description.trim();
+      }
+
+      if (buttonText !== undefined && typeof buttonText === 'string') {
+        updates.buttonText = buttonText.trim();
+      }
+
+      if (typeof isPopular === 'boolean') {
+        updates.isPopular = isPopular;
+      }
+
+      if (typeof sortOrder === 'number') {
+        updates.sortOrder = sortOrder;
+      }
+
+      if (features !== undefined) {
+        if (!Array.isArray(features)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Features must be an array of feature objects.',
+          });
+        }
+        for (let i = 0; i < features.length; i++) {
+          const f = features[i];
+          if (!f || typeof f.text !== 'string' || !f.text.trim()) {
+            return res.status(400).json({
+              success: false,
+              message: `Feature row ${i + 1} must have non-empty text.`,
+            });
+          }
+        }
+        updates.features = features.map((f) => ({
+          text: f.text.trim(),
+          included: Boolean(f.included),
+          placeholder: Boolean(f.placeholder),
+        }));
+      }
+
+      const targetRole = role || req.query?.role;
 
       if (mongoose.connection.readyState !== 1) {
         return res.status(200).json({
           success: true,
           message: 'Plan successfully updated (offline/mock mode)',
-          data: { _id: id, ...updates, updatedAt: new Date().toISOString() },
+          data: { _id: id, role: targetRole || 'student', ...updates, updatedAt: new Date().toISOString() },
         });
       }
 
       let plan = null;
-      // First attempt lookup by MongoDB ObjectId or string id
+      // 1. If id is 24-character ObjectId
       if (id.match(/^[0-9a-fA-F]{24}$/)) {
         plan = await Plan.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
       }
 
-      // If not found by ObjectId, attempt match by planKey or create/upsert
+      // 2. If id is formatted as role-planKey (e.g. student-free or company-plus)
+      if (!plan && id.includes('-')) {
+        const [r, k] = id.split('-');
+        if (['student', 'company'].includes(r) && ['free', 'plus', 'pro'].includes(k)) {
+          plan = await Plan.findOneAndUpdate(
+            { role: r, planKey: k },
+            updates,
+            { new: true, runValidators: true }
+          );
+        }
+      }
+
+      // 3. Match by id or targetRole + planKey
+      if (!plan && targetRole) {
+        plan = await Plan.findOneAndUpdate(
+          { $or: [{ _id: id }, { role: targetRole, planKey: id }] },
+          updates,
+          { new: true, runValidators: true }
+        );
+      }
+
+      // 4. Fallback match
       if (!plan) {
         plan = await Plan.findOneAndUpdate(
           { $or: [{ _id: id }, { planKey: id }] },
@@ -166,6 +253,15 @@ export const planController = {
           success: false,
           message: `Plan with identifier '${id}' not found.`,
         });
+      }
+
+      // Enforce at most one popular plan per audience:
+      // When a plan is marked isPopular: true, clear isPopular on all other plans with the same role.
+      if (updates.isPopular === true && plan.role) {
+        await Plan.updateMany(
+          { role: plan.role, _id: { $ne: plan._id } },
+          { $set: { isPopular: false } }
+        );
       }
 
       return res.status(200).json({
