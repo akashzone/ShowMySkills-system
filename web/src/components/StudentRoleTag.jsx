@@ -1,57 +1,25 @@
 "use client";
 
-import { ShieldCheck, GitMerge, Megaphone, Code2, Crown } from "lucide-react";
+import { Crown, GraduationCap } from "lucide-react";
 
 /**
- * Valid student platform role tags:
- * - Admin
- * - Maintainer
- * - Promoter
- * - Contributor
- * - Ambassador
+ * Simplified student community honors:
+ * - Regular Student: Normal/default student community status (never Admin).
+ * - Ambassador: Primary assignable campus community honor.
  *
- * Each student has strictly ONE of these tags, assigned by Admin.
+ * Obsolete or legacy tags (Admin, Maintainer, Promoter, Contributor, Regular)
+ * display safely as "Regular Student".
  */
 export const STUDENT_ROLE_TAGS = {
-  Admin: {
-    label: "Admin",
-    icon: ShieldCheck,
-    bg: "bg-purple-50",
-    text: "text-purple-700",
-    border: "border-purple-200",
-    dot: "bg-purple-600",
-    ring: "ring-purple-500/20",
-    desc: "Platform administration & governance",
-  },
-  Maintainer: {
-    label: "Maintainer",
-    icon: GitMerge,
-    bg: "bg-[#E6F7F3]",
-    text: "text-[#0D9488]",
-    border: "border-[#0D9488]/30",
-    dot: "bg-[#0D9488]",
-    ring: "ring-[#0D9488]/20",
-    desc: "Core codebase & architecture maintainer",
-  },
-  Promoter: {
-    label: "Promoter",
-    icon: Megaphone,
-    bg: "bg-emerald-50",
-    text: "text-emerald-700",
-    border: "border-emerald-200",
-    dot: "bg-emerald-600",
-    ring: "ring-emerald-500/20",
-    desc: "Active verified community promoter",
-  },
-  Contributor: {
-    label: "Contributor",
-    icon: Code2,
-    bg: "bg-sky-50",
-    text: "text-sky-700",
-    border: "border-sky-200",
-    dot: "bg-sky-600",
-    ring: "ring-sky-500/20",
-    desc: "Active open-source & project contributor",
+  "Regular Student": {
+    label: "Regular Student",
+    icon: GraduationCap,
+    bg: "bg-slate-100",
+    text: "text-slate-700",
+    border: "border-slate-200",
+    dot: "bg-slate-500",
+    ring: "ring-slate-500/20",
+    desc: "Standard verified student member",
   },
   Ambassador: {
     label: "Ambassador",
@@ -73,17 +41,11 @@ export default function StudentRoleTag({
 }) {
   if (!tag) return null;
 
-  const resolvedTag = tag === "Intern" ? "Promoter" : tag;
-  const config = STUDENT_ROLE_TAGS[resolvedTag] || {
-    label: tag,
-    icon: Code2,
-    bg: "bg-slate-100",
-    text: "text-slate-700",
-    border: "border-slate-200",
-    dot: "bg-slate-500",
-    ring: "ring-slate-500/20",
-    desc: "Student",
-  };
+  // Existing accounts with obsolete or legacy tags (Admin, Maintainer, Promoter, Contributor, Regular)
+  // display safely as Regular Student unless they hold the supported Ambassador honor.
+  const normalized = String(tag).trim().toLowerCase();
+  const resolvedKey = normalized === "ambassador" ? "Ambassador" : "Regular Student";
+  const config = STUDENT_ROLE_TAGS[resolvedKey];
 
   const Icon = config.icon;
 
@@ -103,8 +65,8 @@ export default function StudentRoleTag({
 
   return (
     <span
-      title={`System Tag: ${config.label} — ${config.desc}`}
-      className={`inline-flex items-center font-bold uppercase tracking-wider rounded-full border shadow-2xs transition-all ${
+      title={`Community Honor: ${config.label} — ${config.desc}`}
+      className={`inline-flex items-center font-bold tracking-tight rounded-full border shadow-2xs transition-all ${
         config.bg
       } ${config.text} ${config.border} ${sizeClasses[size] || sizeClasses.sm} ${className}`}
     >
@@ -113,3 +75,4 @@ export default function StudentRoleTag({
     </span>
   );
 }
+

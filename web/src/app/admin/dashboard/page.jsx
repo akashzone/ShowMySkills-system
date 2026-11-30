@@ -50,7 +50,7 @@ export default function AdminDashboardPage() {
           email: u.email,
           college: u.college || "",
           department: u.branch || u.course || "",
-          tag: u.roleTag || "Student",
+          tag: u.roleTag || "Regular Student",
           avatar: u.profileIcon || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || "Student")}&background=4B9C93&color=fff&size=180`,
           score: u.reputationScore ?? u.score ?? 0,
         }));

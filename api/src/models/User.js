@@ -89,8 +89,8 @@ const userSchema = new mongoose.Schema(
     },
     roleTag: {
       type: String,
-      enum: ['Admin', 'Maintainer', 'Promoter', 'Contributor', 'Ambassador', 'Regular'],
-      default: 'Regular',
+      enum: ['Regular Student', 'Ambassador', 'Regular', 'Admin', 'Maintainer', 'Promoter', 'Contributor'],
+      default: 'Regular Student',
     },
     displayOrder: {
       type: Number,

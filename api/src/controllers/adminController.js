@@ -96,33 +96,47 @@ export const adminController = {
     }
   },
 
-  // Assign platform role tag to a student (Maintainer, Admin, Promoter, Contributor, Ambassador, Regular)
+  // Assign platform community tag to a student (Regular Student, Ambassador)
   updateRoleTag: async (req, res, next) => {
     try {
       const { id } = req.params;
       const { roleTag } = req.body;
 
-      const validTags = ['Admin', 'Maintainer', 'Promoter', 'Contributor', 'Ambassador', 'Regular'];
-      if (!validTags.includes(roleTag)) {
+      // Only allow essential student community tags: Regular Student and Ambassador.
+      // Admin is strictly an account role, never a student community tag.
+      let normalizedTag = roleTag;
+      if (normalizedTag === 'Regular') {
+        normalizedTag = 'Regular Student';
+      }
+
+      const validTags = ['Regular Student', 'Ambassador'];
+      if (!validTags.includes(normalizedTag)) {
         return res.status(400).json({
           success: false,
-          message: `Invalid role tag. Must be one of: ${validTags.join(', ')}`,
+          message: `Invalid student community tag. Admin is an account role, not a community tag. Valid student community honors are: ${validTags.join(', ')}`,
         });
       }
 
-      const user = await User.findByIdAndUpdate(
-        id,
-        { $set: { roleTag } },
+      const user = await User.findOneAndUpdate(
+        { _id: id, role: 'student' },
+        { $set: { roleTag: normalizedTag } },
         { new: true }
-      ).select('-password');
+      ).select('-password -refreshTokens -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires');
 
       if (!user) {
-        return res.status(404).json({ success: false, message: 'User not found' });
+        const nonStudent = await User.findById(id).select('role');
+        if (nonStudent && nonStudent.role !== 'student') {
+          return res.status(400).json({
+            success: false,
+            message: `Cannot assign student community tag to account with role '${nonStudent.role}'. Community tags apply strictly to students.`,
+          });
+        }
+        return res.status(404).json({ success: false, message: 'Student not found' });
       }
 
       res.json({
         success: true,
-        message: `Student role tag updated to ${roleTag}`,
+        message: `Student community tag updated to ${normalizedTag}`,
         data: user,
       });
     } catch (error) {

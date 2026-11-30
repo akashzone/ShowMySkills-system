@@ -123,8 +123,8 @@ router.get('/users', adminController.getUsers);
  * @openapi
  * /api/admin/users/{id}/role-tag:
  *   put:
- *     summary: Assign platform community role tag
- *     description: Assign special honors/status tag (Maintainer, Admin, Promoter, Contributor, Ambassador, Regular) to a student profile.
+ *     summary: Assign student community honor tag
+ *     description: Assign community honor tag (Ambassador or Regular Student) to a student profile. Admin is an account role, not a community tag.
  *     security:
  *       - bearerAuth: []
  *     tags:
@@ -147,11 +147,11 @@ router.get('/users', adminController.getUsers);
  *             properties:
  *               roleTag:
  *                 type: string
- *                 enum: [Admin, Maintainer, Promoter, Contributor, Ambassador, Regular]
- *                 example: 'Maintainer'
+ *                 enum: [Regular Student, Ambassador]
+ *                 example: 'Ambassador'
  *     responses:
  *       200:
- *         description: User role tag updated successfully
+ *         description: Student community tag updated successfully
  *         content:
  *           application/json:
  *             schema:
@@ -162,7 +162,7 @@ router.get('/users', adminController.getUsers);
  *                   example: true
  *                 message:
  *                   type: string
- *                   example: 'Student role tag updated to Maintainer'
+ *                   example: 'Student community tag updated to Ambassador'
  *                 data:
  *                   $ref: '#/components/schemas/User'
  *       400:
