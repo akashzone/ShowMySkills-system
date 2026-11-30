@@ -64,8 +64,8 @@ router.get('/overview', adminController.getOverview);
  * @openapi
  * /api/admin/users:
  *   get:
- *     summary: Manage platform users with role tag filtering
- *     description: Paginated directory of platform accounts with role tag filtering and search.
+ *     summary: Manage platform users across all account roles with filtering
+ *     description: Paginated directory of platform accounts across all roles (students, companies, admins) with community tag, pass-out year, status, and search filters.
  *     security:
  *       - bearerAuth: []
  *     tags:
@@ -75,20 +75,30 @@ router.get('/overview', adminController.getOverview);
  *         name: search
  *         schema:
  *           type: string
- *         description: Search by name, email, college, or branch
- *       - in: query
- *         name: roleTag
- *         schema:
- *           type: string
- *           enum: [All, Admin, Maintainer, Promoter, Contributor, Ambassador, Regular]
- *         description: Filter students by badge role tag
+ *         description: Search by name, email, phone, company, or college
  *       - in: query
  *         name: role
  *         schema:
  *           type: string
- *           enum: [student, company, college, admin]
- *           default: 'student'
- *         description: Account role type
+ *           enum: [all, student, company, admin]
+ *         description: Account role filter (omit or 'all' for all platform roles)
+ *       - in: query
+ *         name: roleTag
+ *         schema:
+ *           type: string
+ *           enum: [All, Regular Student, Ambassador]
+ *         description: Filter students by community honor tag
+ *       - in: query
+ *         name: graduationYear
+ *         schema:
+ *           type: string
+ *         description: Filter students by pass-out / graduation year (e.g. 2025, 2026, or 'missing')
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [all, verified, unverified]
+ *         description: Filter accounts by verification status
  *       - in: query
  *         name: page
  *         schema:

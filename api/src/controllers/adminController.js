@@ -50,34 +50,117 @@ export const adminController = {
     }
   },
 
-  // List users with search, roleTag filter, and pagination
+  // List users with search, role filter (all, student, company, admin), roleTag filter, pass-out year filter, status filter, and pagination
   getUsers: async (req, res, next) => {
     try {
-      const { search, roleTag, role = 'student', page = 1, limit = 20 } = req.query;
-      const filter = { role };
+      const {
+        search,
+        roleTag,
+        role,
+        graduationYear,
+        status,
+        page = 1,
+        limit = 20,
+      } = req.query;
 
-      if (roleTag && roleTag !== 'All') {
-        filter.roleTag = roleTag;
+      const filter = {};
+
+      // 1. Role filter: when 'all', empty, or omitted, do not restrict role (shows all platform accounts)
+      if (role && role.toLowerCase() !== 'all') {
+        const normalizedRole = role.toLowerCase().trim();
+        const validRoles = ['student', 'company', 'college', 'admin'];
+        if (validRoles.includes(normalizedRole)) {
+          filter.role = normalizedRole;
+        }
       }
 
-      if (search) {
-        const regex = new RegExp(search, 'i');
-        filter.$or = [
+      // 2. Student community tag filter (Regular Student vs Ambassador)
+      if (roleTag && roleTag !== 'All' && roleTag !== 'all') {
+        if (roleTag === 'Regular Student' || roleTag === 'Regular') {
+          // Matches Regular Student as well as legacy obsolete tags that map to Regular Student
+          filter.roleTag = {
+            $in: ['Regular Student', 'Regular', 'Admin', 'Maintainer', 'Promoter', 'Contributor', null],
+          };
+        } else if (roleTag === 'Ambassador') {
+          filter.roleTag = 'Ambassador';
+        } else {
+          filter.roleTag = roleTag;
+        }
+      }
+
+      // 3. Pass-out / graduation year filter (Students tab)
+      if (graduationYear && graduationYear !== 'All' && graduationYear !== 'all') {
+        if (
+          graduationYear === 'missing' ||
+          graduationYear === 'none' ||
+          graduationYear === 'unspecified'
+        ) {
+          filter.graduationYear = { $in: [null, undefined, 0] };
+        } else {
+          const yearNum = parseInt(graduationYear, 10);
+          if (!isNaN(yearNum)) {
+            filter.graduationYear = yearNum;
+          }
+        }
+      }
+
+      // 4. Status filter (verified / unverified)
+      let statusConditions = null;
+      if (status && status !== 'All' && status !== 'all') {
+        const normalizedStatus = status.toLowerCase().trim();
+        if (normalizedStatus === 'verified') {
+          statusConditions = [
+            { emailVerified: true },
+            { collegeIdVerified: true },
+            { 'companyProfile.isVerified': true },
+          ];
+        } else if (normalizedStatus === 'unverified') {
+          filter.emailVerified = false;
+        }
+      }
+
+      // 5. Multi-field search
+      let searchConditions = null;
+      if (search && search.trim()) {
+        const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(escaped, 'i');
+        searchConditions = [
           { name: regex },
           { email: regex },
+          { phone: regex },
           { college: regex },
+          { course: regex },
           { branch: regex },
+          { 'companyProfile.companyName': regex },
+          { 'companyProfile.industryType': regex },
+          { 'collegeProfile.collegeName': regex },
+          { headline: regex },
         ];
       }
 
-      const skip = (Math.max(1, Number(page)) - 1) * Number(limit);
+      // Combine conditions cleanly
+      if (statusConditions && searchConditions) {
+        filter.$and = [
+          { $or: statusConditions },
+          { $or: searchConditions },
+        ];
+      } else if (statusConditions) {
+        filter.$or = statusConditions;
+      } else if (searchConditions) {
+        filter.$or = searchConditions;
+      }
 
+      const pageNum = Math.max(1, parseInt(page, 10) || 1);
+      const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 20));
+      const skip = (pageNum - 1) * limitNum;
+
+      // Safe projection: strictly exclude passwords, tokens, reset OTPs, and refresh token secrets
       const [users, total] = await Promise.all([
         User.find(filter)
-          .select('-password -emailVerificationOtp -passwordResetOtp')
+          .select('-password -refreshTokens -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires')
           .sort({ createdAt: -1 })
           .skip(skip)
-          .limit(Number(limit)),
+          .limit(limitNum),
         User.countDocuments(filter),
       ]);
 
@@ -85,10 +168,10 @@ export const adminController = {
         success: true,
         data: users,
         pagination: {
-          page: Number(page),
-          limit: Number(limit),
+          page: pageNum,
+          limit: limitNum,
           total,
-          totalPages: Math.ceil(total / Number(limit)),
+          totalPages: Math.ceil(total / limitNum) || 1,
         },
       });
     } catch (error) {

@@ -611,6 +611,32 @@ export const adminService = {
     return apiFetchWithFallback(endpoint, "GET", null, []);
   },
 
+  getUserDirectory: async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    const endpoint = queryString ? `/admin/users?${queryString}` : "/admin/users";
+    try {
+      const json = await apiRequest(endpoint, "GET");
+      const users = Array.isArray(json?.data) ? json.data : [];
+      const pagination = json?.pagination || {
+        page: Number(params.page) || 1,
+        limit: Number(params.limit) || 20,
+        total: users.length,
+        totalPages: Math.ceil(users.length / (Number(params.limit) || 20)) || 1,
+      };
+      return { users, pagination };
+    } catch {
+      return {
+        users: [],
+        pagination: {
+          page: Number(params.page) || 1,
+          limit: Number(params.limit) || 20,
+          total: 0,
+          totalPages: 1,
+        },
+      };
+    }
+  },
+
   updateRoleTag: async (userId, roleTag) => {
     return apiRequest(`/admin/users/${userId}/role-tag`, "PUT", { roleTag });
   },
