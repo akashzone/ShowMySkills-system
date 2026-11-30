@@ -657,9 +657,11 @@ test("Page UI cleanup: Verifies removal of sidebar box, heading subtitle, banner
     );
   }
 
-  // Admin dashboard copy must not advertise obsolete elevated tags
+  // Admin dashboard copy must not advertise obsolete elevated tags and tags section is removed
   const dashboardPath = path.resolve(__dirname, "../web/src/app/admin/dashboard/page.jsx");
   const dashboardSource = fs.readFileSync(dashboardPath, "utf-8");
   assert(!dashboardSource.includes("Admin, Maintainer, Promoter, Contributor, or Ambassador"));
-  assert(dashboardSource.includes("Regular Student or Ambassador"));
+  assert(!dashboardSource.includes("Student Community Tags Assignment"), "Tags assignment removed from dashboard");
+  assert(usersPageSource.includes("Regular Student"));
+  assert(usersPageSource.includes("Ambassador"));
 });

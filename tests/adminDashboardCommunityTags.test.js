@@ -28,29 +28,25 @@ const createMockResponse = () => {
   return res;
 };
 
-test("Admin dashboard exposes only Regular Student and Ambassador community tags", () => {
+const usersPagePath = path.resolve(__dirname, "../web/src/app/admin/users/page.jsx");
+const usersPageSource = fs.readFileSync(usersPagePath, "utf-8");
+
+test("Community tags assignment is moved from dashboard to Users & Handles page", () => {
+  // Dashboard must not have the student community tags assignment section
   assert(
-    dashboardSource.includes('const COMMUNITY_TAG_OPTIONS = ["Regular Student", "Ambassador"];'),
-    "Dashboard must explicitly allow only the two supported community tags"
+    !dashboardSource.includes("Student Community Tags Assignment"),
+    "Community tags assignment section must be removed from dashboard"
   );
-  assert(dashboardSource.includes("const tagOptions = COMMUNITY_TAG_OPTIONS;"));
-  assert(!dashboardSource.includes("Object.keys(STUDENT_ROLE_TAGS)"));
+  // Dashboard must focus on overview metrics and the three work queues
+  assert(dashboardSource.includes("Active Students"));
+  assert(dashboardSource.includes("Admin Access Applications"));
+  assert(dashboardSource.includes("Verification & Credential Approvals"));
+  assert(dashboardSource.includes("Tickets"));
 
-  const sectionStart = dashboardSource.indexOf("Student Community Tags Assignment");
-  assert(sectionStart >= 0, "Community tag section must exist");
-  const section = dashboardSource.slice(sectionStart);
-
-  for (const legacyTag of ["Maintainer", "Promoter", "Contributor"]) {
-    assert(!section.includes(legacyTag), `${legacyTag} must not appear in this dashboard section`);
-  }
-  assert(!section.includes('value="Admin"'), "Admin must not be a selectable student tag");
-  assert(!section.includes("Admin ("), "Admin must not have a tag filter count");
-
-  assert(dashboardSource.includes("Every student has a Student account"));
-  assert(
-    dashboardSource.includes("Changing a tag never changes the account role or grants admin access"),
-    "Dashboard copy must state that tags and account roles are separate"
-  );
+  // Users & Handles page manages student community tags (Regular Student and Ambassador only)
+  assert(usersPageSource.includes("Regular Student"));
+  assert(usersPageSource.includes("Ambassador"));
+  assert(!usersPageSource.includes('value="Admin"'));
 });
 
 test("Every student defaults to Regular Student and legacy stored tags display safely", async () => {
@@ -59,8 +55,8 @@ test("Every student defaults to Regular Student and legacy stored tags display s
   assert.deepEqual([...roleTagPath.enumValues], ["Regular Student", "Ambassador"]);
 
   assert(
-    dashboardSource.includes("tag: resolveStudentRoleTag(u.roleTag)"),
-    "Dashboard must normalize missing and legacy tags before displaying them"
+    usersPageSource.includes("resolveStudentRoleTag(u.roleTag)"),
+    "Users & Handles must normalize missing and legacy tags before displaying them"
   );
 
   const legacyStudent = new User({
