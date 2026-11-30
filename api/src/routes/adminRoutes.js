@@ -372,4 +372,20 @@ router.put('/verifications/:id', adminController.reviewVerification);
  */
 router.get('/analytics', adminController.getAnalytics);
 
+/**
+ * @openapi
+ * /api/admin/tickets:
+ *   get:
+ *     summary: List customer and user support tickets with status filter and search
+ *     security:
+ *       - bearerAuth: []
+ *     tags:
+ *       - Admin Portal
+ */
+router.get('/tickets', adminController.getTickets);
+router.get('/tickets/:id', adminController.getTicketById);
+router.put('/tickets/:id', adminController.updateTicket);
+router.put('/tickets/:id/status', adminController.updateTicket);
+router.post('/tickets/:id/reply', adminController.replyTicket);
+
 export default router;
