@@ -279,7 +279,8 @@ export const userService = {
       phone: phone || '',
       password: hashedPassword,
       role,
-      roleTag: role === 'admin' ? 'Admin' : 'Regular',
+      // Community tags apply only to students; admins/companies get no community honor.
+      roleTag: role === 'student' ? 'Regular Student' : null,
       college: college || collegeName || '',
       graduationYear: graduationYear ? Number(graduationYear) : null,
       collegeId,

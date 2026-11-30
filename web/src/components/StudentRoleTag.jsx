@@ -33,6 +33,15 @@ export const STUDENT_ROLE_TAGS = {
   },
 };
 
+/**
+ * Maps legacy stored tags (Admin, Maintainer, Promoter, Contributor, Regular)
+ * to the supported community tags without changing the account role.
+ */
+export function resolveStudentRoleTag(tag) {
+  const normalized = String(tag || "").trim().toLowerCase();
+  return normalized === "ambassador" ? "Ambassador" : "Regular Student";
+}
+
 export default function StudentRoleTag({
   tag,
   size = "sm",
@@ -41,11 +50,7 @@ export default function StudentRoleTag({
 }) {
   if (!tag) return null;
 
-  // Existing accounts with obsolete or legacy tags (Admin, Maintainer, Promoter, Contributor, Regular)
-  // display safely as Regular Student unless they hold the supported Ambassador honor.
-  const normalized = String(tag).trim().toLowerCase();
-  const resolvedKey = normalized === "ambassador" ? "Ambassador" : "Regular Student";
-  const config = STUDENT_ROLE_TAGS[resolvedKey];
+  const config = STUDENT_ROLE_TAGS[resolveStudentRoleTag(tag)];
 
   const Icon = config.icon;
 
@@ -75,4 +80,3 @@ export default function StudentRoleTag({
     </span>
   );
 }
-

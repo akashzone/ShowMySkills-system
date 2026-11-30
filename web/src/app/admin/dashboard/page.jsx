@@ -16,7 +16,10 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
-import StudentRoleTag, { STUDENT_ROLE_TAGS } from "@/components/StudentRoleTag";
+import StudentRoleTag, {
+  STUDENT_ROLE_TAGS,
+  resolveStudentRoleTag,
+} from "@/components/StudentRoleTag";
 import { adminService } from "@/services/apiClient";
 
 export default function AdminDashboardPage() {
@@ -50,7 +53,7 @@ export default function AdminDashboardPage() {
           email: u.email,
           college: u.college || "",
           department: u.branch || u.course || "",
-          tag: u.roleTag || "Regular Student",
+          tag: resolveStudentRoleTag(u.roleTag),
           avatar: u.profileIcon || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || "Student")}&background=4B9C93&color=fff&size=180`,
           score: u.reputationScore ?? u.score ?? 0,
         }));
@@ -112,18 +115,27 @@ export default function AdminDashboardPage() {
     adminService.reviewVerification(id, "verified");
   };
 
-  const handleTagChange = (studentId, newTag) => {
-    setStudents((prev) =>
-      prev.map((s) => {
-        if (s.id === studentId) {
-          return { ...s, tag: newTag };
-        }
-        return s;
-      })
-    );
-    adminService.updateRoleTag(studentId, newTag);
+  const handleTagChange = async (studentId, newTag) => {
     const targetStudent = students.find((s) => s.id === studentId);
-    setTagToast(`Updated ${targetStudent?.name || "Student"}'s tag to ${newTag}`);
+    const previousTag = targetStudent?.tag;
+    if (!targetStudent || !previousTag || previousTag === newTag) return;
+
+    setStudents((prev) =>
+      prev.map((s) => (s.id === studentId ? { ...s, tag: newTag } : s))
+    );
+    try {
+      const response = await adminService.updateRoleTag(studentId, newTag);
+      const confirmedTag = response?.data?.roleTag || newTag;
+      setStudents((prev) =>
+        prev.map((s) => (s.id === studentId ? { ...s, tag: confirmedTag } : s))
+      );
+      setTagToast(`Updated ${targetStudent.name}'s tag to ${confirmedTag}`);
+    } catch {
+      setStudents((prev) =>
+        prev.map((s) => (s.id === studentId ? { ...s, tag: previousTag } : s))
+      );
+      setTagToast("Failed to update student tag");
+    }
     setTimeout(() => setTagToast(""), 3500);
   };
 
@@ -368,7 +380,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* ──── Student System Role Tag Management (Admin, Maintainer, Intern, Contributor, Ambassador) ──── */}
+          {/* ──── Student Community Tag Management (Regular Student or Ambassador) ──── */}
           <div className="bg-white rounded-3xl border border-gray-100 shadow-xs overflow-hidden">
             <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -376,10 +388,10 @@ export default function AdminDashboardPage() {
                   <span>Single-Tag Assignment Policy</span>
                 </div>
                 <h3 className="text-lg font-bold text-gray-900">
-                  Student System Role Tags Assignment
+                  Student Community Tags Assignment
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Students run platform functions with strictly one assigned system role: <span className="font-semibold text-gray-700">Admin, Maintainer, Promoter, Contributor, or Ambassador</span>
+                  Students have a Student account with one community tag: <span className="font-semibold text-gray-700">Regular Student or Ambassador</span>
                 </p>
               </div>
 

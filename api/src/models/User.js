@@ -87,9 +87,11 @@ const userSchema = new mongoose.Schema(
       enum: ['student', 'company', 'college', 'admin'],
       default: 'student',
     },
+    // Student community honor only. Legacy stored values remain readable,
+    // but new writes may only use the two supported community tags.
     roleTag: {
       type: String,
-      enum: ['Regular Student', 'Ambassador', 'Regular', 'Admin', 'Maintainer', 'Promoter', 'Contributor'],
+      enum: ['Regular Student', 'Ambassador'],
       default: 'Regular Student',
     },
     displayOrder: {
@@ -338,6 +340,20 @@ userSchema.index({
   college: 'text',
   headline: 'text',
   'skills.name': 'text',
+});
+
+// Production data may still contain obsolete community tags. Normalize them on
+// document saves so the narrowed enum cannot break unrelated profile updates.
+userSchema.pre('validate', function normalizeLegacyRoleTag(next) {
+  const supportedTags = ['Regular Student', 'Ambassador'];
+
+  if (this.role !== 'student') {
+    if (this.roleTag) this.roleTag = null;
+  } else if (this.roleTag && !supportedTags.includes(this.roleTag)) {
+    this.roleTag = 'Regular Student';
+  }
+
+  next();
 });
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);
