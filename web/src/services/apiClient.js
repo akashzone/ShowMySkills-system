@@ -394,6 +394,10 @@ export const authService = {
     return apiRequest("/auth/me", "PUT", profileData);
   },
 
+  updateSettings: async (settingsData) => {
+    return apiRequest("/users/settings", "PUT", settingsData);
+  },
+
   sendSignupOtp: async (email) => {
     return apiRequest("/auth/send-otp", "POST", { email });
   },
@@ -431,6 +435,27 @@ export const authService = {
     if (typeof window !== "undefined") {
       localStorage.removeItem("user");
       sessionStorage.removeItem("user");
+    }
+    return { success: true };
+  },
+
+  revokeOtherSessions: async () => {
+    const refreshToken = tokenStorage.getRefreshToken();
+    return apiRequest("/auth/logout-all", "POST", {
+      keepCurrent: Boolean(refreshToken),
+      currentRefreshToken: refreshToken,
+    });
+  },
+
+  logoutAll: async () => {
+    try {
+      await apiRequest("/auth/logout-all", "POST", { keepCurrent: false });
+    } finally {
+      tokenStorage.clearTokens();
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("user");
+        sessionStorage.removeItem("user");
+      }
     }
     return { success: true };
   },

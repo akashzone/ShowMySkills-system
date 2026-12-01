@@ -514,4 +514,19 @@ router.post('/refresh', authRateLimiter, authController.refresh);
  */
 router.post('/logout', authController.logout);
 
+/**
+ * @openapi
+ * /api/auth/logout-all:
+ *   post:
+ *     summary: Sign out all active sessions (optionally keeping the current session)
+ *     security:
+ *       - bearerAuth: []
+ *     tags:
+ *       - Authentication
+ *     responses:
+ *       200:
+ *         description: Active sessions revoked successfully
+ */
+router.post('/logout-all', authMiddleware, authController.logoutAll);
+
 export default router;
