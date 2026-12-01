@@ -148,7 +148,7 @@ export default function DashboardHeader({
       : role === "company"
       ? "Track applicant pipelines and discover top campus engineers"
       : role === "admin"
-      ? "System-wide handles, moderation queue, and network metrics"
+      ? null
       : "Here's how your profile is performing this week";
 
   return (

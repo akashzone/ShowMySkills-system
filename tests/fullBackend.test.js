@@ -1,15 +1,16 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
 
-test('Backend Architecture: Student Role Tags match UI specifications', () => {
-  const allowedStudentTags = ['Admin', 'Maintainer', 'Promoter', 'Contributor', 'Ambassador', 'Regular'];
-  
-  assert.ok(allowedStudentTags.includes('Maintainer'));
-  assert.ok(allowedStudentTags.includes('Admin'));
-  assert.ok(allowedStudentTags.includes('Promoter'));
-  assert.ok(allowedStudentTags.includes('Contributor'));
+test('Backend Architecture: Student community tags match UI specifications', () => {
+  const allowedStudentTags = ['Regular Student', 'Ambassador'];
+
+  assert.ok(allowedStudentTags.includes('Regular Student'));
   assert.ok(allowedStudentTags.includes('Ambassador'));
-  assert.strictEqual(allowedStudentTags.length, 6);
+  assert.ok(!allowedStudentTags.includes('Admin'));
+  assert.ok(!allowedStudentTags.includes('Maintainer'));
+  assert.ok(!allowedStudentTags.includes('Promoter'));
+  assert.ok(!allowedStudentTags.includes('Contributor'));
+  assert.strictEqual(allowedStudentTags.length, 2);
 });
 
 test('Backend Architecture: Application ATS Candidate Status Transitions', () => {
@@ -150,7 +151,7 @@ test('Backend Monitoring: Real-time Telemetry Service & Snapshot Computation', a
 });
 
 test('JWT Security: Access token and refresh token generation and payload structure', async () => {
-  const jwt = (await import('../api/node_modules/jsonwebtoken/index.js')).default;
+  const jwt = (await import('jsonwebtoken')).default;
   const secret = 'test_secret_for_tokens_2026';
   const refreshSecret = `${secret}_refresh_showmyskills_secret`;
 
@@ -158,7 +159,7 @@ test('JWT Security: Access token and refresh token generation and payload struct
     _id: '67bb8e7d206f4a38b9c1d001',
     email: 'user@example.edu',
     role: 'student',
-    roleTag: 'Maintainer',
+    roleTag: 'Regular Student',
   };
 
   const accessToken = jwt.sign(
@@ -203,7 +204,7 @@ test('JWT Security: Access token and refresh token generation and payload struct
 });
 
 test('JWT Security: TokenExpiredError is properly identified for auto-refresh', async () => {
-  const jwt = (await import('../api/node_modules/jsonwebtoken/index.js')).default;
+  const jwt = (await import('jsonwebtoken')).default;
   const secret = 'test_secret_for_tokens_2026';
 
   // Issue expired token (-1s)

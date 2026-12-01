@@ -611,6 +611,32 @@ export const adminService = {
     return apiFetchWithFallback(endpoint, "GET", null, []);
   },
 
+  getUserDirectory: async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    const endpoint = queryString ? `/admin/users?${queryString}` : "/admin/users";
+    try {
+      const json = await apiRequest(endpoint, "GET");
+      const users = Array.isArray(json?.data) ? json.data : [];
+      const pagination = json?.pagination || {
+        page: Number(params.page) || 1,
+        limit: Number(params.limit) || 20,
+        total: users.length,
+        totalPages: Math.ceil(users.length / (Number(params.limit) || 20)) || 1,
+      };
+      return { users, pagination };
+    } catch {
+      return {
+        users: [],
+        pagination: {
+          page: Number(params.page) || 1,
+          limit: Number(params.limit) || 20,
+          total: 0,
+          totalPages: 1,
+        },
+      };
+    }
+  },
+
   updateRoleTag: async (userId, roleTag) => {
     return apiRequest(`/admin/users/${userId}/role-tag`, "PUT", { roleTag });
   },
@@ -637,6 +663,45 @@ export const adminService = {
   getAnalytics: async () => {
     return apiFetchWithFallback("/admin/analytics", "GET", null, null);
   },
+
+  getAdminApplications: async (status = "pending") => {
+    const endpoint = status && status !== "all"
+      ? `/admin-applications?status=${encodeURIComponent(status)}`
+      : "/admin-applications";
+    return apiFetchWithFallback(endpoint, "GET", null, []);
+  },
+
+  approveAdminApplication: async (appId) => {
+    return apiRequest(`/admin-applications/${appId}/approve`, "POST");
+  },
+
+  rejectAdminApplication: async (appId, reason = "Declined by core admin review") => {
+    return apiRequest(`/admin-applications/${appId}/reject`, "POST", { reason });
+  },
+
+  getTickets: async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    const endpoint = queryString ? `/admin/tickets?${queryString}` : "/admin/tickets";
+    return apiFetchWithFallback(endpoint, "GET", null, []);
+  },
+
+  getTicketById: async (ticketId) => {
+    return apiFetchWithFallback(`/admin/tickets/${ticketId}`, "GET", null, null);
+  },
+
+  updateTicket: async (ticketId, data = {}) => {
+    return apiRequest(`/admin/tickets/${ticketId}`, "PUT", data);
+  },
+
+  updateTicketStatus: async (ticketId, status, notes = "") => {
+    return apiRequest(`/admin/tickets/${ticketId}/status`, "PUT", { status, notes });
+  },
+
+  replyTicket: async (ticketId, message, status = null) => {
+    const body = { message };
+    if (status) body.status = status;
+    return apiRequest(`/admin/tickets/${ticketId}/reply`, "POST", body);
+  },
 };
 
 export const notificationService = {
@@ -657,6 +722,10 @@ export const supportService = {
 
   submitTicket: async (ticketData) => {
     return apiRequest("/support/tickets", "POST", ticketData);
+  },
+
+  getMyTickets: async () => {
+    return apiFetchWithFallback("/support/my-tickets", "GET", null, []);
   },
 };
 
