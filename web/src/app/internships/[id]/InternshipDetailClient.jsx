@@ -25,30 +25,7 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import CompanyLogo from "@/components/CompanyLogo";
 import { internshipService, applicationService } from "@/services/apiClient";
-
-function formatStipend(item) {
-  if (!item) return "Unpaid";
-  if (
-    item.compensationType === "unpaid" ||
-    item.stipend === "Unpaid" ||
-    item.stipendText === "Unpaid"
-  ) {
-    return "Unpaid";
-  }
-  const min = item.stipendMin;
-  const max = item.stipendMax;
-  if (min != null && max != null && (min > 0 || max > 0)) {
-    return `₹${Number(min).toLocaleString("en-IN")} - ₹${Number(max).toLocaleString("en-IN")}/mo`;
-  } else if (min != null && min > 0) {
-    return `₹${Number(min).toLocaleString("en-IN")}/mo`;
-  } else if (max != null && max > 0) {
-    return `₹${Number(max).toLocaleString("en-IN")}/mo`;
-  }
-  if (item.stipendText) return item.stipendText;
-  if (item.stipend) return item.stipend;
-  if (item.compensationType === "flexible") return "Flexible";
-  return "Unpaid";
-}
+import { formatStipend, formatWorkMode, formatLocation, normalizeOptionalText } from "@/lib/internshipDeck";
 
 export default function InternshipDetailClient({ id: propId }) {
   const routeParams = useParams();
@@ -302,14 +279,18 @@ export default function InternshipDetailClient({ id: propId }) {
 
                       <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1">
                         <span className="flex items-center gap-1.5">
-                          <MapPin className="w-4 h-4 text-slate-400" />
-                          {internship.location || "Remote"}
+                          <Monitor className="w-4 h-4 text-slate-400" />
+                          {formatWorkMode(internship.mode)}
                         </span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1.5">
-                          <Monitor className="w-4 h-4 text-slate-400 capitalize" />
-                          {internship.mode || "remote"}
-                        </span>
+                        {formatLocation(internship.location, internship.mode) && (
+                          <>
+                            <span>•</span>
+                            <span className="flex items-center gap-1.5">
+                              <MapPin className="w-4 h-4 text-slate-400" />
+                              {formatLocation(internship.location, internship.mode)}
+                            </span>
+                          </>
+                        )}
                         <span>•</span>
                         <span className="flex items-center gap-1.5">
                           <Clock className="w-4 h-4 text-slate-400" />
@@ -368,9 +349,9 @@ export default function InternshipDetailClient({ id: propId }) {
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                       Work Modality
                     </p>
-                    <p className="text-sm font-extrabold text-slate-800 mt-0.5 capitalize flex items-center gap-1">
+                    <p className="text-sm font-extrabold text-slate-800 mt-0.5 flex items-center gap-1">
                       <Monitor className="w-3.5 h-3.5 text-[#4B9C93]" />
-                      {internship.mode || "Remote"}
+                      {formatWorkMode(internship.mode)}
                     </p>
                   </div>
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
@@ -406,7 +387,7 @@ export default function InternshipDetailClient({ id: propId }) {
                       About the Role
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
-                      {internship.description || "No detailed description provided for this opening."}
+                      {normalizeOptionalText(internship.description) || "No detailed description provided for this opening."}
                     </p>
                   </div>
 
@@ -476,7 +457,9 @@ export default function InternshipDetailClient({ id: propId }) {
                       />
                       <div>
                         <h4 className="font-bold text-sm text-slate-900">{internship.company}</h4>
-                        <p className="text-xs text-slate-500">{internship.location || "Headquarters"}</p>
+                        {formatLocation(internship.location, internship.mode) && (
+                          <p className="text-xs text-slate-500">{formatLocation(internship.location, internship.mode)}</p>
+                        )}
                       </div>
                     </div>
 
