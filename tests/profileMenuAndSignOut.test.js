@@ -39,7 +39,7 @@ test('Profile Menu Routes: Company routes exist and point to valid pages', () =>
 });
 
 test('Profile Menu Routes: Admin routes exist and do not link to non-existent pages', () => {
-  const adminRoutes = ['/admin/dashboard', '/settings', '/help'];
+  const adminRoutes = ['/settings'];
   
   for (const route of adminRoutes) {
     const routeSubpath = route.replace(/^\//, '');
@@ -57,6 +57,61 @@ test('Profile Menu Routes: Admin routes exist and do not link to non-existent pa
     false,
     'admin/profile/page.jsx should not exist; menu must not add links to non-existent pages'
   );
+});
+
+test('Profile Menu Options: Admin dropdown shows Account Settings & Log Out and omits Admin Dashboard & Help & Support', () => {
+  const headerPath = path.resolve(__dirname, '../web/src/components/DashboardHeader.jsx');
+  const headerSource = fs.readFileSync(headerPath, 'utf-8');
+
+  const companyMarker = ': role === "company" ? (';
+  const adminMarker = ': role === "admin" ? (';
+  const studentMarker = '/* Default: Student Role */';
+
+  const companyStart = headerSource.indexOf(companyMarker);
+  const adminStart = headerSource.indexOf(adminMarker);
+  const studentStart = headerSource.indexOf(studentMarker);
+
+  assert.ok(companyStart !== -1 && adminStart > companyStart, 'Company menu branch must exist');
+  assert.ok(studentStart > adminStart, 'Admin and Student menu branches must exist');
+
+  const companySection = headerSource.slice(companyStart, adminStart);
+  const adminSection = headerSource.slice(adminStart, studentStart);
+  const studentSection = headerSource.slice(studentStart);
+
+  // Admin identity/header area preserved
+  assert.ok(adminSection.includes('Admin Profile Menu'));
+  assert.ok(adminSection.includes('Admin User'));
+  assert.ok(adminSection.includes('Admin Node Active'));
+
+  // Admin keeps Account Settings (/settings) and Log Out (handleLogout)
+  assert.ok(adminSection.includes('href="/settings"'), 'Admin menu must link Account Settings to /settings');
+  assert.ok(adminSection.includes('<span>Account Settings</span>'));
+  assert.ok(adminSection.includes('onClick={handleLogout}'));
+  assert.ok(adminSection.includes('<span>Log Out</span>'));
+
+  // Admin omits Admin Dashboard and Help & Support
+  assert.ok(!adminSection.includes('href="/admin/dashboard"'), 'Admin menu must omit /admin/dashboard');
+  assert.ok(!adminSection.includes('Admin Dashboard'), 'Admin menu must omit Admin Dashboard label');
+  assert.ok(!adminSection.includes('href="/help"'), 'Admin menu must omit /help');
+  assert.ok(!adminSection.includes('Help & Support'), 'Admin menu must omit Help & Support label');
+
+  // Company profile menu remains unchanged
+  assert.ok(companySection.includes('href="/company/profile"'));
+  assert.ok(companySection.includes('<span>My Profile</span>'));
+  assert.ok(companySection.includes('href="/settings"'));
+  assert.ok(companySection.includes('<span>Account Settings</span>'));
+  assert.ok(companySection.includes('href="/help"'));
+  assert.ok(companySection.includes('<span>Help & Support</span>'));
+  assert.ok(companySection.includes('onClick={handleLogout}'));
+
+  // Student profile menu remains unchanged
+  assert.ok(studentSection.includes('href="/profile"'));
+  assert.ok(studentSection.includes('<span>My Profile</span>'));
+  assert.ok(studentSection.includes('href="/settings"'));
+  assert.ok(studentSection.includes('<span>Account Settings</span>'));
+  assert.ok(studentSection.includes('href="/help"'));
+  assert.ok(studentSection.includes('<span>Help & Support</span>'));
+  assert.ok(studentSection.includes('onClick={handleLogout}'));
 });
 
 // ─────────────────────────────────────────────────────────────

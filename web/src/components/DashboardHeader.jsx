@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   ExternalLink,
   Building2,
-  LayoutDashboard,
 } from "lucide-react";
 import { useSidebar } from "@/context/SidebarContext";
 import { notificationService, authService, tokenStorage } from "@/services/apiClient";
@@ -352,28 +351,12 @@ export default function DashboardHeader({
                   {/* Menu Links */}
                   <div className="space-y-0.5">
                     <Link
-                      href="/admin/dashboard"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-                    >
-                      <LayoutDashboard className="w-4 h-4 text-gray-400" />
-                      <span>Admin Dashboard</span>
-                    </Link>
-                    <Link
                       href="/settings"
                       onClick={() => setShowProfileMenu(false)}
                       className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-100 transition-colors"
                     >
                       <Settings className="w-4 h-4 text-gray-400" />
                       <span>Account Settings</span>
-                    </Link>
-                    <Link
-                      href="/help"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-                    >
-                      <HelpCircle className="w-4 h-4 text-gray-400" />
-                      <span>Help & Support</span>
                     </Link>
                   </div>
 
