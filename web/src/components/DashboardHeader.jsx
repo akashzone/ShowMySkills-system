@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Heart,
   Bell,
@@ -28,6 +28,7 @@ export default function DashboardHeader({
   subtitle,
 }) {
   const pathname = usePathname() || "";
+  const router = useRouter();
   const { toggleSidebar } = useSidebar();
 
   const [showNotifications, setShowNotifications] = useState(false);
@@ -49,8 +50,8 @@ export default function DashboardHeader({
   }, []);
 
   const handlePlanClick = () => {
-    setPlanToast("currently not avalable");
-    setTimeout(() => setPlanToast(""), 3000);
+    const isCompany = pathname.startsWith("/company") || user?.role === "company";
+    router.push(isCompany ? "/company/plans" : "/student/plans");
   };
 
   const notifRef = useRef(null);
@@ -201,6 +202,17 @@ export default function DashboardHeader({
           </>
         ) : role === "company" ? (
           <>
+            {/* Free Plan Badge */}
+            <button
+              type="button"
+              onClick={handlePlanClick}
+              id="header-company-plan-badge"
+              className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#4B9C93] bg-[#E6F7F3] hover:bg-[#d8f3ec] border border-[#4B9C93]/20 rounded-full px-2.5 sm:px-3.5 py-1 sm:py-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <Rocket className="w-3 h-3 text-[#4B9C93]" />
+              <span>Free Plan</span>
+            </button>
+
             {/* Notification Bell */}
             <div className="relative" ref={notifRef}>
               <button
@@ -270,6 +282,17 @@ export default function DashboardHeader({
                       <Building2 className="w-2.5 h-2.5" />
                       Company Account
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowProfileMenu(false);
+                        handlePlanClick();
+                      }}
+                      className="mt-1.5 ml-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#4B9C93] bg-[#E6F7F3] hover:bg-[#d8f3ec] px-2 py-0.5 rounded-full cursor-pointer transition-colors"
+                    >
+                      <Rocket className="w-2.5 h-2.5" />
+                      Free Plan Active
+                    </button>
                   </div>
 
                   {/* Menu Links */}

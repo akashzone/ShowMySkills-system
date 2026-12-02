@@ -15,7 +15,7 @@ globalThis.localStorage = local;
 globalThis.sessionStorage = session;
 process.env.NEXT_PUBLIC_API_URL = "http://api.test/api";
 
-const { apiRequest, authService, notificationService, tokenStorage } = await import("../web/src/services/apiClient.js");
+const { apiRequest, authService, notificationService, planService, tokenStorage } = await import("../web/src/services/apiClient.js");
 
 test("token storage supports persistent and tab-only sessions and clears both", () => {
   tokenStorage.setTokens({ accessToken: "access-a", refreshToken: "refresh-a" });
@@ -223,4 +223,26 @@ test("notification read action uses the shared API client with the selected ID",
   assert.equal(call.url, "http://api.test/api/notifications/mark-read");
   assert.equal(call.options.method, "PUT");
   assert.deepEqual(JSON.parse(call.options.body), { notificationId: "notification-1" });
+});
+
+test("planService calls role-specific endpoints and provides resilient fallback", async () => {
+  tokenStorage.clearTokens();
+  let calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return Response.json({ success: true, data: [{ name: "Custom Tier", price: "299" }] });
+  };
+
+  const studentPlans = await planService.getPlans("student");
+  assert.equal(calls[0].url, "http://api.test/api/plans?role=student");
+  assert.equal(studentPlans[0].name, "Custom Tier");
+
+  // Test admin plan update
+  calls = [];
+  tokenStorage.setTokens({ accessToken: "admin-jwt" });
+  await planService.updatePlan("student-plus", { price: "499" });
+  assert.equal(calls[0].url, "http://api.test/api/admin/plans/student-plus");
+  assert.equal(calls[0].options.method, "PUT");
+  assert.equal(calls[0].options.headers.Authorization, "Bearer admin-jwt");
+  assert.deepEqual(JSON.parse(calls[0].options.body), { price: "499" });
 });

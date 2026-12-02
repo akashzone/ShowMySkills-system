@@ -96,6 +96,7 @@ export default function DashboardSidebar() {
       { label: "Users & Handles", href: "/admin/users", icon: Users },
       { label: "Internships", href: "/admin/internships", icon: Briefcase },
       { label: "Verifications", href: "/admin/verifications", icon: CheckCircle },
+      { label: "Plans", href: "/admin/plans", icon: Award },
       { label: "Tickets", href: "/admin/tickets", icon: LifeBuoy },
       { label: "Admin Access", href: "/admin/applications", icon: ShieldCheck },
       { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
