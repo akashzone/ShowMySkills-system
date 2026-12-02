@@ -523,8 +523,20 @@ export const internshipService = {
     return apiRequest(`/internships/${id}`, "DELETE");
   },
 
-  apply: async (internshipId, notes = "") => {
-    return apiRequest("/applications/apply", "POST", { internshipId, notes });
+  apply: async (internshipId, payloadOrNotes = "") => {
+    const body =
+      typeof payloadOrNotes === "object" && payloadOrNotes !== null
+        ? { internshipId, ...payloadOrNotes }
+        : { internshipId, notes: payloadOrNotes };
+    return apiRequest("/applications/apply", "POST", body);
+  },
+
+  getDefaultQuestions: async () => {
+    return apiFetchWithFallback("/internships/company/default-questions", "GET", null, []);
+  },
+
+  updateDefaultQuestions: async (questions) => {
+    return apiRequest("/internships/company/default-questions", "PUT", { questions });
   },
 
   toggleBookmark: async (internshipId) => {
@@ -735,10 +747,12 @@ export const uploadService = {
     formData.append("file", file);
     return apiRequest("/upload/avatar", "POST", formData);
   },
-  uploadResume: async (file) => {
+  uploadResume: async (file, { scope = "profile" } = {}) => {
     const formData = new FormData();
     formData.append("file", file);
-    return apiRequest("/upload/resume", "POST", formData);
+    const endpoint =
+      scope === "application" ? "/upload/resume?scope=application" : "/upload/resume";
+    return apiRequest(endpoint, "POST", formData);
   },
 
   uploadInternshipPoster: async (file) => {

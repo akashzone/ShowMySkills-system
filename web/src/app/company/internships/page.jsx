@@ -30,8 +30,14 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import CompanyQuestionBuilder from "@/components/CompanyQuestionBuilder";
 import { internshipService, authService, uploadService } from "@/services/apiClient";
 import { formatStipend } from "@/lib/internshipDeck";
+import {
+  cloneQuestionsForEditor,
+  validateQuestionEditorList,
+  sanitizeQuestionsForSave,
+} from "@/features/applications/applicationQuestionsHelper.mjs";
 
 const PREDEFINED_DEPARTMENTS = [
   "Engineering",
@@ -117,6 +123,7 @@ export default function CompanyInternshipsPage() {
     description: "",
     posterImage: "",
     posterUploading: false,
+    applicationQuestions: [],
     saving: false,
     errors: {},
   });
@@ -145,8 +152,19 @@ export default function CompanyInternshipsPage() {
     description: "",
     posterImage: "",
     posterUploading: false,
+    applicationQuestions: [],
     saving: false,
     errors: {},
+  });
+
+  // Company Default Application Questions state & modal
+  const [companyDefaultQuestions, setCompanyDefaultQuestions] = useState([]);
+  const [defaultQuestionsModal, setDefaultQuestionsModal] = useState({
+    isOpen: false,
+    questions: [],
+    saving: false,
+    errors: {},
+    submitError: "",
   });
 
   const [toastMessage, setToastMessage] = useState("");
@@ -189,6 +207,21 @@ export default function CompanyInternshipsPage() {
         setCurrentUser(user);
         if (user && user.role === "company") {
           fetchCompanyPostings(user);
+          internshipService
+            .getDefaultQuestions()
+            .then((qs) => {
+              if (isMounted && Array.isArray(qs)) {
+                setCompanyDefaultQuestions(qs);
+              } else if (
+                isMounted &&
+                Array.isArray(user?.companyProfile?.defaultApplicationQuestions)
+              ) {
+                setCompanyDefaultQuestions(
+                  user.companyProfile.defaultApplicationQuestions
+                );
+              }
+            })
+            .catch(() => {});
         } else {
           setLoading(false);
         }
@@ -349,6 +382,7 @@ export default function CompanyInternshipsPage() {
       description: internship.description || "",
       posterImage: internship.posterImage || "",
       posterUploading: false,
+      applicationQuestions: cloneQuestionsForEditor(internship.applicationQuestions || []),
       saving: false,
       errors: {},
     });
@@ -429,6 +463,11 @@ export default function CompanyInternshipsPage() {
       }
     }
 
+    const qValidation = validateQuestionEditorList(formState.applicationQuestions || []);
+    if (!qValidation.isValid) {
+      errors.questions = qValidation.errors;
+    }
+
     return { errors, isValid: Object.keys(errors).length === 0 };
   };
 
@@ -465,6 +504,7 @@ export default function CompanyInternshipsPage() {
       payPeriod: formState.compensationType === "paid" ? (formState.payPeriod || "monthly") : null,
       stipendMode: formState.stipendMode,
       posterImage: formState.posterImage || "",
+      applicationQuestions: sanitizeQuestionsForSave(formState.applicationQuestions || []),
     };
 
     if (formState.compensationType === "paid") {
@@ -638,6 +678,7 @@ export default function CompanyInternshipsPage() {
         description: "",
         posterImage: "",
         posterUploading: false,
+        applicationQuestions: [],
         saving: false,
         errors: {},
       });
@@ -646,6 +687,90 @@ export default function CompanyInternshipsPage() {
         ...prev,
         saving: false,
         errors: { submit: err?.message || "Failed to publish internship opening" },
+      }));
+    }
+  };
+
+  const handleOpenCreate = () => {
+    setCreateModal({
+      isOpen: true,
+      role: "",
+      department: "Engineering",
+      track: "Development",
+      customDepartment: "",
+      customTrack: "",
+      isCustomDepartment: false,
+      isCustomTrack: false,
+      mode: "remote",
+      location: "",
+      durationChoice: "",
+      customDurationValue: "",
+      customDurationUnit: "Months",
+      skills: "",
+      compensationType: "paid",
+      payPeriod: "monthly",
+      stipendMode: "range",
+      stipendMin: "",
+      stipendMax: "",
+      description: "",
+      posterImage: "",
+      posterUploading: false,
+      applicationQuestions: cloneQuestionsForEditor(companyDefaultQuestions),
+      saving: false,
+      errors: {},
+    });
+  };
+
+  const handleOpenDefaultQuestions = () => {
+    setDefaultQuestionsModal({
+      isOpen: true,
+      questions: cloneQuestionsForEditor(companyDefaultQuestions),
+      saving: false,
+      errors: {},
+      submitError: "",
+    });
+  };
+
+  const handleSaveDefaultQuestions = async (e) => {
+    e.preventDefault();
+    const qValidation = validateQuestionEditorList(defaultQuestionsModal.questions);
+    if (!qValidation.isValid) {
+      setDefaultQuestionsModal((prev) => ({
+        ...prev,
+        errors: qValidation.errors,
+        submitError: "Please fix the highlighted question fields.",
+      }));
+      return;
+    }
+
+    setDefaultQuestionsModal((prev) => ({
+      ...prev,
+      saving: true,
+      errors: {},
+      submitError: "",
+    }));
+
+    try {
+      const sanitized = sanitizeQuestionsForSave(defaultQuestionsModal.questions);
+      const res = await internshipService.updateDefaultQuestions(sanitized);
+      const savedList = Array.isArray(res?.data) ? res.data : sanitized;
+      setCompanyDefaultQuestions(savedList);
+      setDefaultQuestionsModal({
+        isOpen: false,
+        questions: [],
+        saving: false,
+        errors: {},
+        submitError: "",
+      });
+      showToast(
+        "Default application questions saved! Future postings will inherit these questions."
+      );
+    } catch (err) {
+      setDefaultQuestionsModal((prev) => ({
+        ...prev,
+        saving: false,
+        submitError:
+          err?.message || "Failed to save default application questions.",
       }));
     }
   };
@@ -749,12 +874,21 @@ export default function CompanyInternshipsPage() {
             </div>
           )}
 
-          {/* Main Posting Action */}
-          <div className="flex items-center justify-end">
+          {/* Main Posting Actions */}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <button
+              id="company-default-questions-btn"
+              type="button"
+              onClick={handleOpenDefaultQuestions}
+              className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold shadow-2xs transition-all cursor-pointer"
+            >
+              <Layers className="w-4 h-4 text-[#4B9C93]" />
+              <span>Default Application Questions ({companyDefaultQuestions.length})</span>
+            </button>
             <button
               id="company-new-posting-btn"
               type="button"
-              onClick={() => setCreateModal((prev) => ({ ...prev, isOpen: true }))}
+              onClick={handleOpenCreate}
               className="inline-flex items-center gap-2 bg-[#4B9C93] hover:bg-[#3d867e] text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
@@ -869,7 +1003,7 @@ export default function CompanyInternshipsPage() {
                 </button>
               ) : (
                 <button
-                  onClick={() => setCreateModal((prev) => ({ ...prev, isOpen: true }))}
+                  onClick={handleOpenCreate}
                   className="inline-block mt-2 px-4 py-2 bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
                 >
                   Create First Opening
@@ -1724,6 +1858,30 @@ export default function CompanyInternshipsPage() {
                 />
               </div>
 
+              {/* Posting-Specific Application Questions */}
+              <CompanyQuestionBuilder
+                title="Posting Application Questions"
+                description="Customize the questions applicants answer for this role. Changes only apply when you save this posting."
+                questions={editModal.applicationQuestions || []}
+                errors={editModal.errors?.questions || {}}
+                showLoadDefaults={true}
+                defaultsCount={companyDefaultQuestions.length}
+                onLoadDefaults={() =>
+                  setEditModal((prev) => ({
+                    ...prev,
+                    applicationQuestions: cloneQuestionsForEditor(companyDefaultQuestions),
+                    errors: { ...prev.errors, questions: {} },
+                  }))
+                }
+                onChange={(nextQs) =>
+                  setEditModal((prev) => ({
+                    ...prev,
+                    applicationQuestions: nextQs,
+                    errors: { ...prev.errors, questions: {} },
+                  }))
+                }
+              />
+
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
@@ -2293,6 +2451,30 @@ export default function CompanyInternshipsPage() {
                 />
               </div>
 
+              {/* Application Questions (prefilled from Company Defaults) */}
+              <CompanyQuestionBuilder
+                title="Application Questions"
+                description="Prefilled from your Company Default Questions. You can edit, add, or remove questions for this posting."
+                questions={createModal.applicationQuestions || []}
+                errors={createModal.errors?.questions || {}}
+                showLoadDefaults={true}
+                defaultsCount={companyDefaultQuestions.length}
+                onLoadDefaults={() =>
+                  setCreateModal((prev) => ({
+                    ...prev,
+                    applicationQuestions: cloneQuestionsForEditor(companyDefaultQuestions),
+                    errors: { ...prev.errors, questions: {} },
+                  }))
+                }
+                onChange={(nextQs) =>
+                  setCreateModal((prev) => ({
+                    ...prev,
+                    applicationQuestions: nextQs,
+                    errors: { ...prev.errors, questions: {} },
+                  }))
+                }
+              />
+
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button
                   type="button"
@@ -2309,6 +2491,78 @@ export default function CompanyInternshipsPage() {
                   className="px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-semibold cursor-pointer transition-colors"
                 >
                   {createModal.saving ? "Publishing..." : "Publish Opening"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Company Default Application Questions Modal */}
+      {defaultQuestionsModal.isOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full p-6 space-y-5 my-8">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 text-[#4B9C93]" />
+                <div>
+                  <h3 className="font-bold text-base text-slate-900">
+                    Default Application Questions
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Automatically applied to new internship postings. Existing postings are not modified unless you edit them directly.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDefaultQuestionsModal((prev) => ({ ...prev, isOpen: false }))
+                }
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDefaultQuestions} className="space-y-4">
+              {defaultQuestionsModal.submitError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
+                  {defaultQuestionsModal.submitError}
+                </div>
+              )}
+
+              <CompanyQuestionBuilder
+                title="Company Default Questions"
+                description="Add, reorder, or configure required screening questions for all future internship postings."
+                questions={defaultQuestionsModal.questions}
+                errors={defaultQuestionsModal.errors}
+                onChange={(nextQs) =>
+                  setDefaultQuestionsModal((prev) => ({
+                    ...prev,
+                    questions: nextQs,
+                    errors: {},
+                    submitError: "",
+                  }))
+                }
+              />
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDefaultQuestionsModal((prev) => ({ ...prev, isOpen: false }))
+                  }
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={defaultQuestionsModal.saving}
+                  className="px-5 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {defaultQuestionsModal.saving ? "Saving Defaults..." : "Save Default Questions"}
                 </button>
               </div>
             </form>

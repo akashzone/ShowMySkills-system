@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
+import {
+  MAX_RESUME_BYTES,
+  validateResumeUploadMetadata,
+} from '../utils/applicationQuestions.js';
 
 // Ensure base upload directories exist
 const uploadFolders = [
@@ -47,16 +51,14 @@ const imageFilter = (req, file, cb) => {
   }
 };
 
-const documentFilter = (req, file, cb) => {
-  const allowed = [
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ];
-  if (allowed.includes(file.mimetype)) {
+const pdfResumeFilter = (req, file, cb) => {
+  const check = validateResumeUploadMetadata(file);
+  if (check.isValid) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid document format. Only PDF, DOC, and DOCX files are allowed.'));
+    const err = new Error(check.error);
+    err.statusCode = 400;
+    cb(err);
   }
 };
 
@@ -83,8 +85,8 @@ export const uploadAvatar = multer({
 
 export const uploadResume = multer({
   storage: createStorage('resumes'),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
-  fileFilter: documentFilter,
+  limits: { fileSize: MAX_RESUME_BYTES }, // 5MB PDF only
+  fileFilter: pdfResumeFilter,
 });
 
 export const uploadCertificate = multer({
