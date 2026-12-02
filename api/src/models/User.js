@@ -237,6 +237,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    applicationResumes: [
+      {
+        url: { type: String, required: true },
+        fileId: { type: String, default: null },
+        originalName: { type: String, default: '' },
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
     portfolioUrl: {
       type: String,
       default: '',
@@ -281,6 +289,21 @@ const userSchema = new mongoose.Schema(
           issuingBody: String,
           validationDate: Date,
           certificateFile: String,
+        },
+      ],
+      defaultApplicationQuestions: [
+        {
+          _id: false,
+          id: { type: String, required: true },
+          prompt: { type: String, required: true, trim: true },
+          type: {
+            type: String,
+            enum: ['short_text', 'long_text', 'yes_no', 'multiple_choice'],
+            required: true,
+          },
+          required: { type: Boolean, default: false },
+          options: { type: [String], default: [] },
+          order: { type: Number, default: 0 },
         },
       ],
     },

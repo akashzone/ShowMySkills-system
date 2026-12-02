@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { adminController } from '../controllers/adminController.js';
+import { planController } from '../controllers/planController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
 
 const requireAdmin = (req, res, next) => {
@@ -374,6 +375,54 @@ router.get('/analytics', adminController.getAnalytics);
 
 /**
  * @openapi
+ * /api/admin/plans:
+ *   get:
+ *     summary: Retrieve all platform subscription plans for configuration
+ *     tags:
+ *       - Admin Portal
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: All student and company subscription plans
+ */
+router.get('/plans', planController.getAllAdminPlans);
+
+/**
+ * @openapi
+ * /api/admin/plans/{id}:
+ *   put:
+ *     summary: Update an existing subscription plan
+ *     tags:
+ *       - Admin Portal
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Plan updated successfully
+ */
+router.put('/plans/:id', planController.updatePlan);
+
+/**
+ * @openapi
+ * /api/admin/plans/reset:
+ *   post:
+ *     summary: Reset all plans to system default configuration
+ *     tags:
+ *       - Admin Portal
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Plans reset to default
+ */
+router.post('/plans/reset', planController.resetPlans);
  * /api/admin/tickets:
  *   get:
  *     summary: List customer and user support tickets with status filter and search

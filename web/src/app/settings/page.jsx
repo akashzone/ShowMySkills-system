@@ -925,6 +925,20 @@ export default function SettingsPage() {
                       </div>
                     </>
                   )}
+              <div className="pt-4 border-t border-gray-100 space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">Resume</h3>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Upload a PDF file up to 5 MB.
+                  </p>
+                </div>
+                <ResumeManager
+                  resumeUrl={profile.resumeUrl}
+                  onUploaded={(resumeUrl) =>
+                    setProfile((current) => ({ ...current, resumeUrl }))
+                  }
+                />
+              </div>
 
                   {/* STUDENT PROFILE FIELDS */}
                   {effectiveRole === "student" && (

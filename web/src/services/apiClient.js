@@ -548,8 +548,20 @@ export const internshipService = {
     return apiRequest(`/internships/${id}`, "DELETE");
   },
 
-  apply: async (internshipId, notes = "") => {
-    return apiRequest("/applications/apply", "POST", { internshipId, notes });
+  apply: async (internshipId, payloadOrNotes = "") => {
+    const body =
+      typeof payloadOrNotes === "object" && payloadOrNotes !== null
+        ? { internshipId, ...payloadOrNotes }
+        : { internshipId, notes: payloadOrNotes };
+    return apiRequest("/applications/apply", "POST", body);
+  },
+
+  getDefaultQuestions: async () => {
+    return apiFetchWithFallback("/internships/company/default-questions", "GET", null, []);
+  },
+
+  updateDefaultQuestions: async (questions) => {
+    return apiRequest("/internships/company/default-questions", "PUT", { questions });
   },
 
   toggleBookmark: async (internshipId) => {
@@ -760,10 +772,12 @@ export const uploadService = {
     formData.append("file", file);
     return apiRequest("/upload/avatar", "POST", formData);
   },
-  uploadResume: async (file) => {
+  uploadResume: async (file, { scope = "profile" } = {}) => {
     const formData = new FormData();
     formData.append("file", file);
-    return apiRequest("/upload/resume", "POST", formData);
+    const endpoint =
+      scope === "application" ? "/upload/resume?scope=application" : "/upload/resume";
+    return apiRequest(endpoint, "POST", formData);
   },
 
   uploadInternshipPoster: async (file) => {
@@ -776,5 +790,153 @@ export const uploadService = {
     const formData = new FormData();
     formData.append("file", file);
     return apiRequest("/upload/logo", "POST", formData);
+  },
+};
+
+export const DEFAULT_PLANS = {
+  student: [
+    {
+      _id: "student-free",
+      role: "student",
+      planKey: "free",
+      name: "Free",
+      badge: "Starter",
+      price: "0",
+      billingPeriod: "Forever",
+      description: "Everything you need to get started and showcase your skills.",
+      isPopular: false,
+      buttonText: "Current plan",
+      sortOrder: 1,
+      features: [
+        { text: "Build your student skill profile", included: true, placeholder: false },
+        { text: "Browse & apply to internships", included: true, placeholder: false },
+        { text: "Connect with peers & mentors", included: true, placeholder: false },
+        { text: "Basic application tracking", included: true, placeholder: false },
+        { text: "Priority profile visibility [Placeholder]", included: false, placeholder: true },
+        { text: "Advanced career insights [Placeholder]", included: false, placeholder: true },
+      ],
+    },
+    {
+      _id: "student-plus",
+      role: "student",
+      planKey: "plus",
+      name: "Plus",
+      badge: "Level up",
+      price: "___",
+      billingPeriod: "/ month",
+      description: "Enhanced tools to accelerate your internship and job applications.",
+      isPopular: false,
+      buttonText: "Upgrade to Plus",
+      sortOrder: 2,
+      features: [
+        { text: "Everything in Free", included: true, placeholder: false },
+        { text: "Priority profile visibility [Placeholder]", included: true, placeholder: true },
+        { text: "Verified skill badges [Placeholder]", included: true, placeholder: true },
+        { text: "Application status tracking & alerts [Placeholder]", included: true, placeholder: true },
+        { text: "Direct mentor & recruiter insights [Placeholder]", included: false, placeholder: true },
+      ],
+    },
+    {
+      _id: "student-pro",
+      role: "student",
+      planKey: "pro",
+      name: "Pro",
+      badge: "Most popular",
+      price: "___",
+      billingPeriod: "/ month",
+      description: "Extra tools and visibility to help you stand out.",
+      isPopular: true,
+      buttonText: "Upgrade to Pro",
+      sortOrder: 3,
+      features: [
+        { text: "Everything in Free", included: true, placeholder: false },
+        { text: "Priority profile visibility [Placeholder]", included: true, placeholder: true },
+        { text: "Expanded portfolio showcase [Placeholder]", included: true, placeholder: true },
+        { text: "Direct mentor & recruiter insights [Placeholder]", included: true, placeholder: true },
+      ],
+    },
+  ],
+  company: [
+    {
+      _id: "company-free",
+      role: "company",
+      planKey: "free",
+      name: "Free",
+      badge: "Starter",
+      price: "0",
+      billingPeriod: "Forever",
+      description: "Core hiring tools to discover talented students and post internships.",
+      isPopular: false,
+      buttonText: "Current plan",
+      sortOrder: 1,
+      features: [
+        { text: "Post up to 2 active internships", included: true, placeholder: false },
+        { text: "Browse student talent directory", included: true, placeholder: false },
+        { text: "Basic applicant review and status updates", included: true, placeholder: false },
+        { text: "Direct student messaging", included: true, placeholder: false },
+        { text: "Unlimited internship postings [Placeholder]", included: false, placeholder: true },
+        { text: "Automated candidate skill matching [Placeholder]", included: false, placeholder: true },
+      ],
+    },
+    {
+      _id: "company-plus",
+      role: "company",
+      planKey: "plus",
+      name: "Plus",
+      badge: "Level up",
+      price: "___",
+      billingPeriod: "/ month",
+      description: "Expanded recruitment tools for fast-growing hiring teams.",
+      isPopular: false,
+      buttonText: "Upgrade to Plus",
+      sortOrder: 2,
+      features: [
+        { text: "Everything in Free", included: true, placeholder: false },
+        { text: "Post up to 10 active internships", included: true, placeholder: false },
+        { text: "Priority listing in student discovery feed", included: true, placeholder: false },
+        { text: "Team collaboration & multi-recruiter access [Placeholder]", included: true, placeholder: true },
+        { text: "Dedicated account manager & custom assessments [Placeholder]", included: false, placeholder: true },
+      ],
+    },
+    {
+      _id: "company-pro",
+      role: "company",
+      planKey: "pro",
+      name: "Pro",
+      badge: "Most popular",
+      price: "___",
+      billingPeriod: "/ month",
+      description: "Full-scale enterprise talent acquisition and campus recruitment.",
+      isPopular: true,
+      buttonText: "Upgrade to Pro",
+      sortOrder: 3,
+      features: [
+        { text: "Everything in Free & Plus", included: true, placeholder: false },
+        { text: "Unlimited active internship postings", included: true, placeholder: false },
+        { text: "Featured company badge & brand spotlight", included: true, placeholder: false },
+        { text: "Automated candidate skill matching & screening [Placeholder]", included: true, placeholder: true },
+        { text: "Dedicated talent advisor & campus drive support [Placeholder]", included: true, placeholder: true },
+      ],
+    },
+  ],
+};
+
+export const planService = {
+  getPlans: async (role = "student") => {
+    const fallback = DEFAULT_PLANS[role] || DEFAULT_PLANS.student;
+    return apiFetchWithFallback(`/plans?role=${encodeURIComponent(role)}`, "GET", null, fallback);
+  },
+
+  getAllAdminPlans: async () => {
+    const fallback = [...DEFAULT_PLANS.student, ...DEFAULT_PLANS.company];
+    return apiFetchWithFallback("/admin/plans", "GET", null, fallback);
+  },
+
+  updatePlan: async (planId, planData) => {
+    return apiRequest(`/admin/plans/${planId}`, "PUT", planData);
+  },
+
+  resetPlans: async () => {
+    return apiRequest("/admin/plans/reset", "POST");
   },
 };
