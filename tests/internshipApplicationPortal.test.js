@@ -994,11 +994,12 @@ test('Adaptive Steps, Review Links & Privacy Copy: omits Company Questions when 
   assert(portalSource.includes('disabled={submitting || !explicitConfirm}'));
   assert(
     portalSource.includes(
-      'The recruiter will handle your application details under their privacy terms. ShowMySkills will process and share them under our'
+      'Your application will be handled by the recruiter under their privacy terms and by ShowMySkills under our'
     )
   );
   assert(portalSource.includes('href="/privacy"'));
   assert(portalSource.includes('href="/terms"'));
+  assert(portalSource.includes('underline'));
 });
 
 // ─────────────────────────────────────────────────────────────

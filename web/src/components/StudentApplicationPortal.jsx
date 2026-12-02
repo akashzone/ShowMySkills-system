@@ -1049,13 +1049,13 @@ export default function StudentApplicationPortal({
                     {hasQuestions ? ", answers," : ""} and selected resume are accurate and ready to submit.
                   </span>
                 </label>
-                <p className="text-[11px] leading-relaxed text-slate-500 px-1">
-                  The recruiter will handle your application details under their privacy terms. ShowMySkills will process and share them under our{" "}
+                <p className="text-[11px] leading-relaxed text-slate-600 px-1">
+                  Your application will be handled by the recruiter under their privacy terms and by ShowMySkills under our{" "}
                   <Link
                     href="/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#4B9C93] font-semibold hover:underline"
+                    className="text-[#1F5D56] font-semibold underline decoration-[#4B9C93]/70 underline-offset-2 hover:text-[#4B9C93] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B9C93] rounded-xs"
                   >
                     Privacy Policy
                   </Link>{" "}
@@ -1064,7 +1064,7 @@ export default function StudentApplicationPortal({
                     href="/terms"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#4B9C93] font-semibold hover:underline"
+                    className="text-[#1F5D56] font-semibold underline decoration-[#4B9C93]/70 underline-offset-2 hover:text-[#4B9C93] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4B9C93] rounded-xs"
                   >
                     Terms
                   </Link>
