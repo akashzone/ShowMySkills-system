@@ -1232,7 +1232,7 @@ export default function InternshipsPage() {
                           Accepted / Interested
                         </span>
 
-                        {intern.applicationUrl && (
+                        {intern.applicationUrl ? (
                           <a
                             href={intern.applicationUrl}
                             target="_blank"
@@ -1242,6 +1242,13 @@ export default function InternshipsPage() {
                             <ExternalLink className="w-3.5 h-3.5" />
                             Apply on Portal
                           </a>
+                        ) : (
+                          <Link
+                            href={`/student/internships/${intern._id}`}
+                            className="px-4 py-2 bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-semibold rounded-full transition-all flex items-center gap-1.5 shadow-sm"
+                          >
+                            Apply Now
+                          </Link>
                         )}
                       </div>
                     </motion.div>

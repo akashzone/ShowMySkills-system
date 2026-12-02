@@ -139,6 +139,25 @@ const internshipSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    applicationQuestions: [
+      {
+        _id: false,
+        id: { type: String, required: true },
+        prompt: { type: String, required: true, trim: true },
+        type: {
+          type: String,
+          enum: ['short_text', 'long_text', 'yes_no', 'multiple_choice'],
+          required: true,
+        },
+        required: { type: Boolean, default: false },
+        options: { type: [String], default: [] },
+        order: { type: Number, default: 0 },
+      },
+    ],
+    usesCompanyDefaultQuestions: {
+      type: Boolean,
+      default: true,
+    },
     applicantsCount: {
       type: Number,
       default: 0,

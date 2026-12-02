@@ -60,12 +60,28 @@ router.use(submissionRateLimiter);
  */
 router.post('/avatar', uploadAvatar.single('file'), uploadController.handleAvatarUpload);
 
+const handleResumeUploadMiddleware = (req, res, next) => {
+  uploadResume.single('file')(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        success: false,
+        message: 'Resume file size must be 5 MB or smaller.',
+      });
+    }
+    return res.status(err.statusCode || 400).json({
+      success: false,
+      message: err.message || 'Invalid resume file upload.',
+    });
+  });
+};
+
 /**
  * @openapi
  * /api/upload/resume:
  *   post:
- *     summary: Upload student resume (PDF, DOC, DOCX up to 10MB)
- *     description: Uploads a resume document and automatically binds the file URL to the candidate profile.
+ *     summary: Upload student resume (PDF only, up to 5MB)
+ *     description: Uploads a PDF resume document and binds the file URL to the candidate profile (or applicationResumes when scope=application).
  *     security:
  *       - bearerAuth: []
  *     tags:
@@ -82,7 +98,7 @@ router.post('/avatar', uploadAvatar.single('file'), uploadController.handleAvata
  *               file:
  *                 type: string
  *                 format: binary
- *                 description: Resume document (PDF, DOC, DOCX up to 10MB)
+ *                 description: PDF resume document up to 5MB
  *     responses:
  *       201:
  *         description: Resume uploaded successfully
@@ -99,9 +115,9 @@ router.post('/avatar', uploadAvatar.single('file'), uploadController.handleAvata
  *                     url: { type: string, example: 'http://localhost:5000/uploads/resumes/resume-456.pdf' }
  *                     filename: { type: string, example: 'resume-456.pdf' }
  *       400:
- *         description: No file attached or invalid file format
+ *         description: No file attached, unsupported format, or file exceeds 5MB
  */
-router.post('/resume', uploadResume.single('file'), uploadController.handleResumeUpload);
+router.post('/resume', handleResumeUploadMiddleware, uploadController.handleResumeUpload);
 
 /**
  * @openapi

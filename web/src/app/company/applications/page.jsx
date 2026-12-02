@@ -155,13 +155,54 @@ function CompanyApplicationsContent() {
 
     applicationService.getCompanyApplications({}).then((res) => {
       if (isMounted && res && Array.isArray(res)) {
-        setApplications(res);
+        const mapped = res.map((app) => {
+          const snap = app.candidateSnapshot || {};
+          const basic = app.basicDetails || {};
+          const internObj = typeof app.internship === "object" && app.internship ? app.internship : null;
+          const internId = internObj ? (internObj._id || internObj.id) : (app.internship || app.internshipId);
+          const candidateName = basic.name || snap.name || app.name || "Candidate";
+          const candidateAvatar =
+            snap.avatar ||
+            app.avatar ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(candidateName)}&background=4B9C93&color=fff`;
+
+          return {
+            ...app,
+            id: app._id || app.id,
+            internshipId: internId || "",
+            name: candidateName,
+            email: basic.email || snap.email || app.email || "",
+            phone: snap.phone || app.phone || "",
+            college: basic.college || snap.college || app.college || "",
+            score: snap.score ?? app.score ?? 85,
+            avatar: candidateAvatar,
+            skills: Array.isArray(snap.skills) ? snap.skills : Array.isArray(app.skills) ? app.skills : [],
+            githubUrl: basic.githubUrl || snap.githubUrl || app.githubUrl || "",
+            linkedinUrl: basic.linkedinUrl || snap.linkedinUrl || app.linkedinUrl || "",
+            portfolioUrl: basic.portfolioUrl || snap.portfolioUrl || app.portfolioUrl || "",
+            resumeUrl: basic.resumeUrl || snap.resumeUrl || app.resumeUrl || "",
+            resumeName: basic.resumeName || "",
+            questionSnapshots: Array.isArray(app.questionSnapshots) ? app.questionSnapshots : [],
+            answers: Array.isArray(app.answers) ? app.answers : [],
+            role: app.roleTitle || internObj?.role || app.role || "Internship Role",
+            appliedDate:
+              app.appliedDate && !isNaN(new Date(app.appliedDate).getTime())
+                ? new Date(app.appliedDate).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })
+                : "Recently",
+            status: (app.status || "applied").replace(/^./, (c) => c.toUpperCase()),
+          };
+        });
+        setApplications(mapped);
       }
     }).catch(() => {});
 
-    internshipService.list({}).then((res) => {
+    internshipService.list({ status: "all", limit: 50 }).then((res) => {
       if (isMounted && res && Array.isArray(res)) {
-        setCompanyInternships(res);
+        setCompanyInternships(res.map((i) => ({ ...i, id: i._id || i.id })));
       }
       if (isMounted) setLoading(false);
     }).catch(() => {
@@ -814,29 +855,103 @@ function CompanyApplicationsContent() {
                   </div>
                 </div>
 
-                <div className="space-y-3 py-3 border-y border-gray-100 text-xs text-gray-600">
+                <div className="space-y-3 py-3 border-y border-gray-100 text-xs text-gray-600 max-h-[55vh] overflow-y-auto">
                   <div className="flex items-center gap-2">
                     <Mail className="w-4 h-4 text-gray-400" />
                     <span>{selectedCandidate.email}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-gray-400" />
-                    <span>{selectedCandidate.phone}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <ExternalLink className="w-4 h-4 text-gray-400" />
-                    <a
-                      href={selectedCandidate.portfolioUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[#4B9C93] hover:underline font-semibold"
-                    >
-                      {selectedCandidate.portfolioUrl}
-                    </a>
-                  </div>
+                  {selectedCandidate.phone && (
+                    <div className="flex items-center gap-2">
+                      <Phone className="w-4 h-4 text-gray-400" />
+                      <span>{selectedCandidate.phone}</span>
+                    </div>
+                  )}
+                  {selectedCandidate.resumeUrl && (
+                    <div className="flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-[#4B9C93]" />
+                      <a
+                        href={selectedCandidate.resumeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#4B9C93] hover:underline font-semibold"
+                      >
+                        {selectedCandidate.resumeName || "View Submitted Resume"}
+                      </a>
+                    </div>
+                  )}
+                  {selectedCandidate.githubUrl && (
+                    <div className="flex items-center gap-2">
+                      <ExternalLink className="w-4 h-4 text-gray-400" />
+                      <span className="text-gray-400">GitHub:</span>
+                      <a
+                        href={selectedCandidate.githubUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#4B9C93] hover:underline font-semibold break-all"
+                      >
+                        {selectedCandidate.githubUrl}
+                      </a>
+                    </div>
+                  )}
+                  {selectedCandidate.linkedinUrl && (
+                    <div className="flex items-center gap-2">
+                      <ExternalLink className="w-4 h-4 text-gray-400" />
+                      <span className="text-gray-400">LinkedIn:</span>
+                      <a
+                        href={selectedCandidate.linkedinUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#4B9C93] hover:underline font-semibold break-all"
+                      >
+                        {selectedCandidate.linkedinUrl}
+                      </a>
+                    </div>
+                  )}
+                  {selectedCandidate.portfolioUrl && (
+                    <div className="flex items-center gap-2">
+                      <ExternalLink className="w-4 h-4 text-gray-400" />
+                      <span className="text-gray-400">Portfolio:</span>
+                      <a
+                        href={selectedCandidate.portfolioUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#4B9C93] hover:underline font-semibold break-all"
+                      >
+                        {selectedCandidate.portfolioUrl}
+                      </a>
+                    </div>
+                  )}
+
+                  {selectedCandidate.questionSnapshots?.length > 0 && (
+                    <div className="bg-[#F7F9F9] p-3.5 rounded-xl border border-gray-200/80 space-y-2.5">
+                      <span className="font-bold text-gray-800 block">
+                        Screening Question Answers:
+                      </span>
+                      {selectedCandidate.questionSnapshots.map((q, qIdx) => {
+                        const matched = selectedCandidate.answers?.find(
+                          (a) => a.questionId === q.id
+                        );
+                        return (
+                          <div key={q.id || qIdx} className="space-y-0.5">
+                            <p className="font-semibold text-gray-700">
+                              {qIdx + 1}. {q.prompt}
+                            </p>
+                            <p className="text-gray-900 pl-2.5 border-l-2 border-[#4B9C93]/40 whitespace-pre-wrap">
+                              {matched?.answer || (
+                                <span className="italic text-gray-400">No answer provided</span>
+                              )}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
-                    <span className="font-bold text-gray-700 block mb-1">Recruiter Notes:</span>
-                    <p className="text-gray-500 leading-relaxed">{selectedCandidate.notes}</p>
+                    <span className="font-bold text-gray-700 block mb-1">Applicant / Recruiter Notes:</span>
+                    <p className="text-gray-500 leading-relaxed">
+                      {selectedCandidate.notes || "No notes added."}
+                    </p>
                   </div>
                 </div>
 
