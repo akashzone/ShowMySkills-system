@@ -48,7 +48,9 @@ export const userController = {
   // Update authenticated user's profile
   updateProfile: async (req, res, next) => {
     try {
-      const updatedUser = await userService.updateProfile(req.user.id, req.body);
+      const updatedUser = await userService.updateProfile(req.user.id, req.body, {
+        actorRole: req.user?.role,
+      });
       res.json({
         success: true,
         message: 'Profile updated successfully',
@@ -62,7 +64,9 @@ export const userController = {
   // Update user preferences & security settings
   updateSettings: async (req, res, next) => {
     try {
-      const updatedUser = await userService.updateSettings(req.user.id, req.body);
+      const updatedUser = await userService.updateSettings(req.user.id, req.body, {
+        actorRole: req.user?.role,
+      });
       res.json({
         success: true,
         message: 'Settings saved successfully',

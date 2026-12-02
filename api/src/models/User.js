@@ -335,6 +335,10 @@ const userSchema = new mongoose.Schema(
       recruiterMessages: { type: Boolean, default: true },
       weeklyInternshipsDigest: { type: Boolean, default: true },
       marketingEmails: { type: Boolean, default: false },
+      securityAlerts: { type: Boolean, default: true },
+      adminAccessRequests: { type: Boolean, default: true },
+      verificationReviews: { type: Boolean, default: true },
+      supportTickets: { type: Boolean, default: true },
     },
     privacyPreferences: {
       publicProfile: { type: Boolean, default: true },
