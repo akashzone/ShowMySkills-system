@@ -4,7 +4,7 @@
  */
 
 export const validateInternshipPayload = (req, res, next) => {
-  const { department, track, mode, location, duration, skills, compensationType, stipendMode, stipendMin, stipendMax } = req.body;
+  const { department, track, mode, location, duration, skills, compensationType, payPeriod, stipendMode, stipendMin, stipendMax } = req.body;
   const isCreatePayload = req.method === 'POST' && req.body.role !== undefined;
 
   // 1. Department validation
@@ -114,10 +114,31 @@ export const validateInternshipPayload = (req, res, next) => {
   }
 
   // 6. Compensation validation
-  if (isCreatePayload || compensationType !== undefined || stipendMode !== undefined || stipendMin !== undefined || stipendMax !== undefined) {
+  if (isCreatePayload || compensationType !== undefined || payPeriod !== undefined || stipendMode !== undefined || stipendMin !== undefined || stipendMax !== undefined) {
     const compType = String(compensationType || 'paid').trim().toLowerCase();
 
     if (compType === 'paid') {
+      // Pay period validation
+      let normalizedPayPeriod = 'monthly';
+      if (payPeriod !== undefined && payPeriod !== null && String(payPeriod).trim() !== '') {
+        const rawPeriod = String(payPeriod).trim().toLowerCase();
+        if (rawPeriod === 'monthly' || rawPeriod === 'month') {
+          normalizedPayPeriod = 'monthly';
+        } else if (rawPeriod === 'daily' || rawPeriod === 'day') {
+          normalizedPayPeriod = 'daily';
+        } else if (rawPeriod === 'hourly' || rawPeriod === 'hour') {
+          normalizedPayPeriod = 'hourly';
+        } else if (rawPeriod === 'total' || rawPeriod === 'total for the internship') {
+          normalizedPayPeriod = 'total';
+        } else {
+          return res.status(400).json({
+            success: false,
+            message: 'Pay period must be monthly, daily, hourly, or total',
+          });
+        }
+      }
+      req.body.payPeriod = normalizedPayPeriod;
+
       // Omitted mode remains a range for older API clients that send both values.
       const modeValue = stipendMode === undefined ? 'range' : String(stipendMode).trim().toLowerCase();
       if (!['fixed', 'range'].includes(modeValue)) {
@@ -150,13 +171,23 @@ export const validateInternshipPayload = (req, res, next) => {
       req.body.stipendMode = modeValue;
       req.body.stipendMin = min;
       req.body.stipendMax = savedMax;
-      const formatted = modeValue === 'fixed'
-        ? `₹${min.toLocaleString('en-IN')} / month`
-        : `₹${min.toLocaleString('en-IN')} - ₹${max.toLocaleString('en-IN')} / month`;
+
+      const payPeriodSuffix = {
+        monthly: ' / month',
+        daily: ' / day',
+        hourly: ' / hour',
+        total: ' total',
+      }[normalizedPayPeriod] || ' / month';
+
+      const isFixed = modeValue === 'fixed' || min === savedMax;
+      const formatted = isFixed
+        ? `₹${min.toLocaleString('en-IN')}${payPeriodSuffix}`
+        : `₹${min.toLocaleString('en-IN')}–₹${savedMax.toLocaleString('en-IN')}${payPeriodSuffix}`;
       req.body.stipendText = formatted;
       req.body.stipend = formatted;
     } else if (compType === 'unpaid') {
       req.body.compensationType = 'unpaid';
+      req.body.payPeriod = null;
       req.body.stipendMode = null;
       req.body.stipendMin = 0;
       req.body.stipendMax = 0;
@@ -164,6 +195,7 @@ export const validateInternshipPayload = (req, res, next) => {
       req.body.stipend = 'Unpaid';
     } else if (compType === 'skill-based') {
       req.body.compensationType = 'skill-based';
+      req.body.payPeriod = null;
       req.body.stipendMode = null;
       req.body.stipendMin = 0;
       req.body.stipendMax = 0;
@@ -171,6 +203,7 @@ export const validateInternshipPayload = (req, res, next) => {
       req.body.stipend = 'Skill-based';
     } else if (compType === 'flexible') {
       req.body.compensationType = 'flexible';
+      req.body.payPeriod = null;
       const hasMin = stipendMin !== undefined && stipendMin !== null && stipendMin !== '';
       const hasMax = stipendMax !== undefined && stipendMax !== null && stipendMax !== '';
 

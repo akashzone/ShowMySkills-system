@@ -3,8 +3,10 @@
 import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { getApiBaseUrl, uploadService } from "@/services/apiClient";
-
-const MAX_RESUME_SIZE = 10 * 1024 * 1024;
+import {
+  isPdfResumeCandidate,
+  validateResumeFile,
+} from "@/features/applications/applicationQuestionsHelper.mjs";
 
 export default function ResumeManager({ resumeUrl, onUploaded }) {
   const fileInputRef = useRef(null);
@@ -12,20 +14,23 @@ export default function ResumeManager({ resumeUrl, onUploaded }) {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
 
+  const hasLegacyNonPdf = Boolean(resumeUrl && !isPdfResumeCandidate(resumeUrl));
+
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
-    if (file.size > MAX_RESUME_SIZE) {
-      setError("Resume must be 10 MB or smaller.");
+    const validation = validateResumeFile(file);
+    if (!validation.isValid) {
+      setError(validation.error);
       return;
     }
 
     setError("");
     setUploading(true);
     try {
-      const response = await uploadService.uploadResume(file);
+      const response = await uploadService.uploadResume(file, { scope: "profile" });
       const uploadedUrl = response?.data?.url || response?.url;
       if (!uploadedUrl) {
         throw new Error("The upload completed without returning a resume link.");
@@ -65,16 +70,16 @@ export default function ResumeManager({ resumeUrl, onUploaded }) {
   };
 
   return (
-    <div className="flex flex-col items-start gap-1">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col items-start gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.doc,.docx"
+          accept=".pdf,application/pdf"
           onChange={handleFileChange}
           className="sr-only"
           tabIndex={-1}
-          aria-label="Choose a resume file"
+          aria-label="Choose a PDF resume file"
         />
         <button
           type="button"
@@ -85,6 +90,9 @@ export default function ResumeManager({ resumeUrl, onUploaded }) {
           <Upload className="w-3.5 h-3.5" />
           {uploading ? "Uploading..." : resumeUrl ? "Upload New Resume" : "Add Resume"}
         </button>
+        <span className="text-xs text-gray-500 font-medium">
+          PDF only • Max 5 MB
+        </span>
         {resumeUrl && (
           <button
             id="download-resume-btn"
@@ -98,8 +106,13 @@ export default function ResumeManager({ resumeUrl, onUploaded }) {
           </button>
         )}
       </div>
+      {hasLegacyNonPdf && (
+        <p className="text-xs text-amber-700">
+          Your current saved file is a legacy non-PDF resume. It remains downloadable here, but new internship applications require a PDF resume.
+        </p>
+      )}
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-red-600 font-medium">
           {error}
         </p>
       )}

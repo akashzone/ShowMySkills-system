@@ -19,6 +19,8 @@ import {
   GraduationCap,
   Building2,
   Award,
+  ShieldCheck,
+  LifeBuoy,
 } from "lucide-react";
 import { useSidebar } from "@/context/SidebarContext";
 import { getUserRole, useAuth } from "@/hooks/useAuth";
@@ -95,6 +97,8 @@ export default function DashboardSidebar() {
       { label: "Internships", href: "/admin/internships", icon: Briefcase },
       { label: "Verifications", href: "/admin/verifications", icon: CheckCircle },
       { label: "Plans", href: "/admin/plans", icon: Award },
+      { label: "Tickets", href: "/admin/tickets", icon: LifeBuoy },
+      { label: "Admin Access", href: "/admin/applications", icon: ShieldCheck },
       { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     ];
     bottomNavItems = [
@@ -255,15 +259,6 @@ export default function DashboardSidebar() {
               >
                 View Students
               </Link>
-            </div>
-          ) : role === "admin" ? (
-            <div className="my-2 bg-white/15 rounded-xl p-3 text-center border border-white/20">
-              <p className="text-[11px] font-bold text-white mb-0.5">
-                Platform Master
-              </p>
-              <p className="text-[9.5px] text-white/80 leading-tight">
-                All handles & verifications operational
-              </p>
             </div>
           ) : null}
 

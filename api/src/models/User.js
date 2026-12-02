@@ -87,10 +87,12 @@ const userSchema = new mongoose.Schema(
       enum: ['student', 'company', 'college', 'admin'],
       default: 'student',
     },
+    // Student community honor only. Legacy stored values remain readable,
+    // but new writes may only use the two supported community tags.
     roleTag: {
       type: String,
-      enum: ['Admin', 'Maintainer', 'Promoter', 'Contributor', 'Ambassador', 'Regular'],
-      default: 'Regular',
+      enum: ['Regular Student', 'Ambassador'],
+      default: 'Regular Student',
     },
     displayOrder: {
       type: Number,
@@ -235,6 +237,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    applicationResumes: [
+      {
+        url: { type: String, required: true },
+        fileId: { type: String, default: null },
+        originalName: { type: String, default: '' },
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
     portfolioUrl: {
       type: String,
       default: '',
@@ -279,6 +289,21 @@ const userSchema = new mongoose.Schema(
           issuingBody: String,
           validationDate: Date,
           certificateFile: String,
+        },
+      ],
+      defaultApplicationQuestions: [
+        {
+          _id: false,
+          id: { type: String, required: true },
+          prompt: { type: String, required: true, trim: true },
+          type: {
+            type: String,
+            enum: ['short_text', 'long_text', 'yes_no', 'multiple_choice'],
+            required: true,
+          },
+          required: { type: Boolean, default: false },
+          options: { type: [String], default: [] },
+          order: { type: Number, default: 0 },
         },
       ],
     },
@@ -338,6 +363,20 @@ userSchema.index({
   college: 'text',
   headline: 'text',
   'skills.name': 'text',
+});
+
+// Production data may still contain obsolete community tags. Normalize them on
+// document saves so the narrowed enum cannot break unrelated profile updates.
+userSchema.pre('validate', function normalizeLegacyRoleTag(next) {
+  const supportedTags = ['Regular Student', 'Ambassador'];
+
+  if (this.role !== 'student') {
+    if (this.roleTag) this.roleTag = null;
+  } else if (this.roleTag && !supportedTags.includes(this.roleTag)) {
+    this.roleTag = 'Regular Student';
+  }
+
+  next();
 });
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);

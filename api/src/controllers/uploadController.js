@@ -3,6 +3,7 @@ import { formatFileUrl } from '../services/uploadService.js';
 import storageService from '../services/storageService.js';
 import User from '../models/User.js';
 import Internship from '../models/Internship.js';
+import { validateResumeUploadMetadata } from '../utils/applicationQuestions.js';
 
 /**
  * Silently delete an old file from centralized storage.
@@ -86,25 +87,59 @@ export const uploadController = {
     }
   },
 
-  // Upload candidate resume & optionally attach to resumeUrl
+  // Upload candidate resume (PDF only, max 5MB); supports scope='application' to avoid mutating saved profile resume
   handleResumeUpload: async (req, res, next) => {
     try {
       if (!req.file) {
         return res.status(400).json({ success: false, message: 'No resume document uploaded' });
       }
 
-      // Delete old resume from centralized storage before replacing
-      if (req.user?.id) {
+      const fileValidation = validateResumeUploadMetadata(req.file);
+      if (!fileValidation.isValid) {
+        if (req.file.path) {
+          fs.promises.unlink(req.file.path).catch(() => {});
+        }
+        return res.status(400).json({
+          success: false,
+          message: fileValidation.error,
+        });
+      }
+
+      const scope = String(req.query?.scope || req.body?.scope || 'profile').toLowerCase();
+      const isApplicationScoped = scope === 'application';
+
+      // Store uploaded file BEFORE replacing saved profile resume reference so failed storage never removes the old one
+      const { fileUrl, fileId } = await processUploadToCentralizedStorage(req, 'resumes');
+      const originalName = req.file.originalname || req.file.filename;
+
+      // Only delete previous profile resume when replacing the saved profile resume
+      if (req.user?.id && !isApplicationScoped) {
         const existing = await User.findById(req.user.id).select('resumeFileId').lean();
         await deleteOldFileFromStorage(existing?.resumeFileId, req.user.id);
       }
 
-      const { fileUrl, fileId } = await processUploadToCentralizedStorage(req, 'resumes');
-
       if (req.user?.id) {
-        const updateFields = { resumeUrl: fileUrl };
-        if (fileId) updateFields.resumeFileId = fileId;
-        await User.findByIdAndUpdate(req.user.id, { $set: updateFields });
+        if (isApplicationScoped) {
+          await User.findByIdAndUpdate(req.user.id, {
+            $push: {
+              applicationResumes: {
+                $each: [
+                  {
+                    url: fileUrl,
+                    fileId: fileId || null,
+                    originalName,
+                    uploadedAt: new Date(),
+                  },
+                ],
+                $slice: -20,
+              },
+            },
+          });
+        } else {
+          const updateFields = { resumeUrl: fileUrl };
+          if (fileId) updateFields.resumeFileId = fileId;
+          await User.findByIdAndUpdate(req.user.id, { $set: updateFields });
+        }
       }
 
       res.status(201).json({
@@ -114,7 +149,9 @@ export const uploadController = {
           url: fileUrl,
           fileId,
           filename: req.file.filename,
+          originalName,
           size: req.file.size,
+          scope,
         },
       });
     } catch (error) {
