@@ -27,9 +27,12 @@ import {
 import {
   applyReplacementResumeToBasicDetails,
   getApplicationSteps,
+  getCompanyLogoAltText,
   getResumeDisplayName,
   prefillBasicDetailsFromUser,
+  resolveCompanyLogoUrl,
   resolveInitialPortalResume,
+  shouldShowCompanyLogo,
   validateBasicDetailsStep,
   validateCompanyQuestionsStep,
   validateResumeFile,
@@ -74,9 +77,13 @@ export default function StudentApplicationPortal({
 
   const [stepErrors, setStepErrors] = useState({});
   const [explicitConfirm, setExplicitConfirm] = useState(false);
+  const [companyLogoError, setCompanyLogoError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submittedRecord, setSubmittedRecord] = useState(null);
+
+  const companyLogoUrl = resolveCompanyLogoUrl(internship);
+  const showCompanyLogo = shouldShowCompanyLogo(companyLogoUrl, companyLogoError);
 
   const questions = Array.isArray(internship?.applicationQuestions)
     ? [...internship.applicationQuestions].sort(
@@ -99,6 +106,7 @@ export default function StudentApplicationPortal({
     setSubmitError("");
     setResumeUploadError("");
     setExplicitConfirm(false);
+    setCompanyLogoError(false);
     setSubmittedRecord(null);
     setAnswersMap({});
     setNotes("");
@@ -135,7 +143,7 @@ export default function StudentApplicationPortal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, internship?._id, internship?.id]);
+  }, [isOpen, internship?._id, internship?.id, companyLogoUrl]);
 
   if (!isOpen) return null;
 
@@ -250,9 +258,19 @@ export default function StudentApplicationPortal({
             >
               {internship?.role || "Internship Role"}
             </h2>
-            <p className="text-xs font-medium text-slate-500 truncate">
-              {internship?.company || "Partner Company"}
-            </p>
+            <div className="flex items-center gap-2 mt-0.5 min-w-0">
+              {showCompanyLogo && (
+                <img
+                  src={companyLogoUrl}
+                  alt={getCompanyLogoAltText(internship?.company)}
+                  onError={() => setCompanyLogoError(true)}
+                  className="w-5 h-5 rounded-md object-cover border border-slate-200 bg-white shrink-0"
+                />
+              )}
+              <p className="text-xs font-medium text-slate-500 truncate">
+                {internship?.company || "Partner Company"}
+              </p>
+            </div>
           </div>
 
           <button

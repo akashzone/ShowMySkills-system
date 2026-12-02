@@ -94,6 +94,50 @@ export function normalizeOptionalProfileUrl(rawValue, label = "URL") {
   }
 }
 
+export function resolveCompanyLogoUrl(internship) {
+  if (!internship || typeof internship !== "object") return null;
+
+  const candidates = [
+    internship.companyLogo,
+    internship.companyData?.companyLogo,
+    internship.companyData?.logo,
+    typeof internship.postedBy === "object" && internship.postedBy
+      ? internship.postedBy.companyProfile?.logo || internship.postedBy.profileIcon
+      : null,
+    internship.logo,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const trimmed = candidate.trim();
+    if (!trimmed || trimmed.toLowerCase() === "null" || trimmed.toLowerCase() === "undefined") {
+      continue;
+    }
+    if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+      return trimmed;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return trimmed;
+      }
+    } catch {
+      // Ignore invalid candidate URL and check next source
+    }
+  }
+
+  return null;
+}
+
+export function getCompanyLogoAltText(companyName = "") {
+  const clean = String(companyName || "").trim();
+  return clean ? `${clean} logo` : "Company logo";
+}
+
+export function shouldShowCompanyLogo(logoUrl, hasLoadError = false) {
+  return Boolean(logoUrl && !hasLoadError);
+}
+
 /**
  * Computes active steps for the Student Application Portal.
  * Omits "Company Questions" entirely when the posting has 0 questions.

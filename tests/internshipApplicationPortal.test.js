@@ -28,10 +28,13 @@ import {
 import {
   MAX_RESUME_BYTES,
   applyReplacementResumeToBasicDetails,
+  getCompanyLogoAltText,
   prefillBasicDetailsFromUser,
   getAvailableStudentResumes,
   getApplicationSteps,
+  resolveCompanyLogoUrl,
   resolveInitialPortalResume,
+  shouldShowCompanyLogo,
   validateBasicDetailsStep,
   validateCompanyQuestionsStep,
   validateResumeFile,
@@ -1145,4 +1148,53 @@ test('Optional Profile Links: prefills from profile, validates URLs, omits blank
   assert.equal(createdRecord.basicDetails.githubUrl, 'https://github.com/karan-app-specific');
   assert.equal(Object.hasOwn(createdRecord.basicDetails, 'linkedinUrl'), false);
   assert.equal(createdRecord.basicDetails.portfolioUrl, 'https://portfolio.karan.dev');
+});
+
+// ─────────────────────────────────────────────────────────────
+// 9. COMPANY LOGO IN PORTAL HEADER
+// ─────────────────────────────────────────────────────────────
+
+test('Company Logo in Portal Header: shows valid logo beside company name, omits placeholder when missing/invalid, and hides on load error', () => {
+  // Valid URLs (direct internship.companyLogo, relative upload path, and populated company profile)
+  const validDirect = resolveCompanyLogoUrl({
+    company: 'Acme Labs',
+    companyLogo: 'https://cdn.example.com/logos/acme.png',
+  });
+  assert.equal(validDirect, 'https://cdn.example.com/logos/acme.png');
+  assert.equal(shouldShowCompanyLogo(validDirect, false), true);
+
+  const validRelative = resolveCompanyLogoUrl({
+    company: 'Beta Systems',
+    companyLogo: '/uploads/company-logos/beta.png',
+  });
+  assert.equal(validRelative, '/uploads/company-logos/beta.png');
+
+  const validPopulatedCompany = resolveCompanyLogoUrl({
+    company: 'Gamma AI',
+    postedBy: { companyProfile: { logo: 'https://cdn.example.com/gamma.svg' } },
+  });
+  assert.equal(validPopulatedCompany, 'https://cdn.example.com/gamma.svg');
+
+  // Missing or invalid logo URLs return null and suppress logo rendering (no placeholder box)
+  assert.equal(resolveCompanyLogoUrl({ company: 'No Logo Co' }), null);
+  assert.equal(resolveCompanyLogoUrl({ company: 'Empty Co', companyLogo: '   ' }), null);
+  assert.equal(resolveCompanyLogoUrl({ company: 'Null Str Co', companyLogo: 'null' }), null);
+  assert.equal(resolveCompanyLogoUrl({ company: 'Undef Co', companyLogo: 'undefined' }), null);
+  assert.equal(resolveCompanyLogoUrl({ company: 'Bad Scheme', companyLogo: 'javascript:alert(1)' }), null);
+  assert.equal(resolveCompanyLogoUrl({ company: 'Rel Protocol', companyLogo: '//evil.com/logo.png' }), null);
+  assert.equal(shouldShowCompanyLogo(null, false), false);
+
+  // Image load failure hides the logo cleanly
+  assert.equal(shouldShowCompanyLogo(validDirect, true), false);
+
+  // Alt text is descriptive
+  assert.equal(getCompanyLogoAltText('Acme Labs'), 'Acme Labs logo');
+  assert.equal(getCompanyLogoAltText(''), 'Company logo');
+
+  // Portal header wires up logo conditional rendering, error handling, and avoids CompanyLogo initials placeholder
+  assert(portalSource.includes('showCompanyLogo && ('));
+  assert(portalSource.includes('onError={() => setCompanyLogoError(true)}'));
+  assert(portalSource.includes('getCompanyLogoAltText(internship?.company)'));
+  assert(!portalSource.includes('@/components/CompanyLogo'));
+  assert(!portalSource.includes('<CompanyLogo'));
 });
