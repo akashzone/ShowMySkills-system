@@ -32,6 +32,7 @@ const certificationSchema = new mongoose.Schema(
     issuingOrganization: { type: String, default: '' },
     validationDate: { type: Date },
     certificateFile: { type: String, default: '' },
+    certificateFileId: { type: String, default: '' },
     isVerified: { type: Boolean, default: false },
   },
   { _id: false }
@@ -42,6 +43,7 @@ const achievementSchema = new mongoose.Schema(
     achievement: { type: String, required: true },
     year: { type: Number },
     proofFile: { type: String, default: '' },
+    proofFileId: { type: String, default: '' },
   },
   { _id: false }
 );
@@ -112,6 +114,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    profileIconFileId: {
+      type: String,
+      default: null,
+    },
 
     // Student specific attributes
     college: {
@@ -142,6 +148,10 @@ const userSchema = new mongoose.Schema(
       default: '',
     },
     collegeIdDocument: {
+      type: String,
+      default: null,
+    },
+    collegeIdDocumentFileId: {
       type: String,
       default: null,
     },
@@ -223,6 +233,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    resumeFileId: {
+      type: String,
+      default: '',
+    },
     portfolioUrl: {
       type: String,
       default: '',
@@ -244,6 +258,9 @@ const userSchema = new mongoose.Schema(
     companyProfile: {
       companyName: { type: String, default: '' },
       logo: { type: String, default: '' },
+      logoFileId: { type: String, default: '' },
+      backgroundImage: { type: String, default: '' },
+      backgroundImageFileId: { type: String, default: '' },
       tagline: { type: String, default: '' },
       aboutCompany: { type: String, default: '' },
       establishedYear: { type: Number },
@@ -258,6 +275,7 @@ const userSchema = new mongoose.Schema(
           receivedYear: Number,
           category: String,
           certificateFile: String,
+          certificateFileId: String,
         },
       ],
       certifications: [
@@ -266,6 +284,7 @@ const userSchema = new mongoose.Schema(
           issuingBody: String,
           validationDate: Date,
           certificateFile: String,
+          certificateFileId: String,
         },
       ],
     },

@@ -11,6 +11,10 @@ const internshipSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    companyLogoFileId: {
+      type: String,
+      default: '',
+    },
     companyLogoText: {
       type: String,
       default: '',
@@ -35,6 +39,10 @@ const internshipSchema = new mongoose.Schema(
       default: 'remote',
     },
     posterImage: {
+      type: String,
+      default: '',
+    },
+    posterImageFileId: {
       type: String,
       default: '',
     },

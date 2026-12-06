@@ -418,6 +418,7 @@ export const userService = {
       'phone',
       'dob',
       'profileIcon',
+      'profileIconFileId',
       'college',
       'course',
       'branch',
@@ -429,6 +430,9 @@ export const userService = {
       'certifications',
       'achievements',
       'resumeUrl',
+      'resumeFileId',
+      'collegeIdDocument',
+      'collegeIdDocumentFileId',
       'portfolioUrl',
       'githubUrl',
       'linkedinUrl',
@@ -457,8 +461,34 @@ export const userService = {
     if (data.logo !== undefined) {
       updateData['companyProfile.logo'] = data.logo;
       updateData.profileIcon = data.logo;
+      if (data.logo === '') {
+        updateData['companyProfile.logoFileId'] = '';
+        updateData.profileIconFileId = '';
+      }
     } else if (data.companyProfile?.logo !== undefined) {
       updateData.profileIcon = data.companyProfile.logo;
+      if (data.companyProfile.logo === '') {
+        updateData['companyProfile.logoFileId'] = '';
+        updateData.profileIconFileId = '';
+      }
+    }
+
+    if (data.logoFileId !== undefined) {
+      updateData['companyProfile.logoFileId'] = data.logoFileId;
+      updateData.profileIconFileId = data.logoFileId;
+    }
+
+    if (data.backgroundImage !== undefined) {
+      updateData['companyProfile.backgroundImage'] = data.backgroundImage;
+      if (data.backgroundImage === '') {
+        updateData['companyProfile.backgroundImageFileId'] = '';
+      }
+    } else if (data.companyProfile?.backgroundImage === '') {
+      updateData['companyProfile.backgroundImageFileId'] = '';
+    }
+
+    if (data.backgroundImageFileId !== undefined) {
+      updateData['companyProfile.backgroundImageFileId'] = data.backgroundImageFileId;
     }
 
     const yearVal = data.establishedYear !== undefined ? data.establishedYear : data.establishmentYear;
