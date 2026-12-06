@@ -1,5 +1,9 @@
 import path from 'node:path';
 import multer from 'multer';
+import {
+  MAX_RESUME_BYTES,
+  validateResumeUploadMetadata,
+} from '../utils/applicationQuestions.js';
 
 const MB = 1024 * 1024;
 
@@ -34,14 +38,10 @@ export const UPLOAD_RULES = {
   },
   resume: {
     label: 'resume document',
-    maxSizeBytes: 10 * MB,
-    allowedMimes: [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ],
-    allowedExts: ['.pdf', '.doc', '.docx'],
-    errorMessage: 'Unsupported file format. Only PDF, DOC, and DOCX files are allowed for resumes.',
+    maxSizeBytes: MAX_RESUME_BYTES, // 5MB PDF only
+    allowedMimes: ['application/pdf'],
+    allowedExts: ['.pdf'],
+    errorMessage: 'Invalid resume format. Only PDF files (.pdf) are allowed.',
   },
   certificate: {
     label: 'certificate proof',
@@ -81,9 +81,20 @@ const createFileFilter = (categoryKey) => {
   };
 };
 
+const pdfResumeFilter = (req, file, cb) => {
+  const check = validateResumeUploadMetadata(file);
+  if (check.isValid) {
+    cb(null, true);
+  } else {
+    const err = new Error(check.error);
+    err.statusCode = 400;
+    cb(err);
+  }
+};
+
 const memoryStorage = multer.memoryStorage();
 
-const createUploader = (categoryKey) => {
+const createUploader = (categoryKey, customFilter = null) => {
   const rule = UPLOAD_RULES[categoryKey];
   return multer({
     storage: memoryStorage,
@@ -91,17 +102,23 @@ const createUploader = (categoryKey) => {
       fileSize: rule.maxSizeBytes,
       files: 1,
     },
-    fileFilter: createFileFilter(categoryKey),
+    fileFilter: customFilter || createFileFilter(categoryKey),
   });
 };
 
 export const uploadAvatar = createUploader('avatar');
-export const uploadResume = createUploader('resume');
+export const uploadResume = createUploader('resume', pdfResumeFilter);
 export const uploadCertificate = createUploader('certificate');
 export const uploadCompanyLogo = createUploader('companyLogo');
 export const uploadCompanyBackground = createUploader('companyBackground');
 export const uploadChatAttachment = createUploader('chatAttachment');
 export const uploadInternshipPoster = createUploader('internshipPoster');
+
+// Centralized Object Storage In-Memory Upload (used by /api/media/upload)
+export const uploadMemory = multer({
+  storage: memoryStorage,
+  limits: { fileSize: 25 * MB }, // 25MB
+});
 
 /**
  * Express middleware wrapper for Multer single-file uploads.

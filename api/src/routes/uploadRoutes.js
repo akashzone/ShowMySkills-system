@@ -61,12 +61,28 @@ router.use(submissionRateLimiter);
 router.post('/avatar', handleSingleUpload(uploadAvatar), uploadController.handleAvatarUpload);
 router.delete('/avatar', uploadController.handleDeleteAvatar);
 
+const handleResumeUploadMiddleware = (req, res, next) => {
+  uploadResume.single('file')(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        success: false,
+        message: 'Resume file size must be 5 MB or smaller.',
+      });
+    }
+    return res.status(err.statusCode || 400).json({
+      success: false,
+      message: err.message || 'Invalid resume file upload.',
+    });
+  });
+};
+
 /**
  * @openapi
  * /api/upload/resume:
  *   post:
- *     summary: Upload student resume (PDF, DOC, DOCX up to 10MB)
- *     description: Uploads a resume document to XyphX centralized storage and binds resumeUrl and resumeFileId to the user profile.
+ *     summary: Upload student resume (PDF only, up to 5MB)
+ *     description: Uploads a PDF resume document to XyphX centralized storage and binds resumeUrl and resumeFileId to the candidate profile (or applicationResumes when scope=application).
  *     security:
  *       - bearerAuth: []
  *     tags:
@@ -83,12 +99,12 @@ router.delete('/avatar', uploadController.handleDeleteAvatar);
  *               file:
  *                 type: string
  *                 format: binary
- *                 description: Resume document (PDF, DOC, DOCX up to 10MB)
+ *                 description: PDF resume document up to 5MB
  *     responses:
  *       201:
  *         description: Resume uploaded successfully
  *       400:
- *         description: No file attached, oversized file, or invalid file format
+ *         description: No file attached, unsupported format, or file exceeds 5MB
  *   delete:
  *     summary: Delete authenticated user's resume
  *     security:
@@ -101,7 +117,7 @@ router.delete('/avatar', uploadController.handleDeleteAvatar);
  *       404:
  *         description: No resume found to delete
  */
-router.post('/resume', handleSingleUpload(uploadResume), uploadController.handleResumeUpload);
+router.post('/resume', handleResumeUploadMiddleware, uploadController.handleResumeUpload);
 router.delete('/resume', uploadController.handleDeleteResume);
 
 /**

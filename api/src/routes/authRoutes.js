@@ -202,6 +202,9 @@ router.post('/login', authRateLimiter, validateLogin, authController.login);
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
+router.post('/send-otp', otpRateLimiter, authController.sendOtp);
+router.post('/verify-otp', otpRateLimiter, authController.verifyOtp);
+
 router.post(
   '/register',
   authRateLimiter,
@@ -510,5 +513,20 @@ router.post('/refresh', authRateLimiter, authController.refresh);
  *         description: Logged out successfully
  */
 router.post('/logout', authController.logout);
+
+/**
+ * @openapi
+ * /api/auth/logout-all:
+ *   post:
+ *     summary: Sign out all active sessions (optionally keeping the current session)
+ *     security:
+ *       - bearerAuth: []
+ *     tags:
+ *       - Authentication
+ *     responses:
+ *       200:
+ *         description: Active sessions revoked successfully
+ */
+router.post('/logout-all', authMiddleware, authController.logoutAll);
 
 export default router;

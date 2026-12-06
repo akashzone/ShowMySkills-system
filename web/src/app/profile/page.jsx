@@ -9,7 +9,7 @@ import ReputationCard from "@/features/profile/ReputationCard";
 import AboutCard from "@/features/profile/AboutCard";
 import SkillsCard from "@/features/profile/SkillsCard";
 import ProjectsCard from "@/features/profile/ProjectsCard";
-import { authService, peopleService } from "@/services/apiClient";
+import { authService } from "@/services/apiClient";
 
 function formatProfileData(u) {
   if (!u) return null;
@@ -33,6 +33,7 @@ function formatProfileData(u) {
     topPercentile: u.topPercentile || "Student Engineer",
     metrics: u.metrics || [],
     aboutText: u.bio || u.aboutText || "",
+    resumeUrl: u.resumeUrl || "",
     skillsList: Array.isArray(u.skills) && u.skills.length > 0
       ? u.skills.map((s) => (typeof s === "string" ? { name: s, level: "advanced" } : s))
       : [],
@@ -53,13 +54,7 @@ export default function StudentProfilePage() {
     let isMounted = true;
     async function loadProfile() {
       try {
-        let user = await authService.getCurrentUser();
-        if (!user) {
-          const students = await peopleService.list({ role: "student", limit: 1 });
-          if (students && students.length > 0) {
-            user = students[0];
-          }
-        }
+        const user = await authService.getCurrentUser();
         if (isMounted && user) {
           setData(formatProfileData(user));
         }
@@ -97,7 +92,12 @@ export default function StudentProfilePage() {
             ) : data ? (
               <>
                 {/* Profile Identity Card */}
-                <ProfileHeader data={data} />
+                <ProfileHeader
+                  data={data}
+                  onResumeUploaded={(resumeUrl) =>
+                    setData((current) => ({ ...current, resumeUrl }))
+                  }
+                />
 
                 {/* Profile Completion Progress */}
                 <CompletionBanner percentage={data.completionPercentage} />

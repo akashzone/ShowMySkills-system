@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Search,
@@ -25,8 +27,11 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import InternshipCard from "@/features/internships/InternshipCard";
 import { tokenStorage } from "@/services/apiClient";
+import { createPageRequestRegistry } from "@/features/internships/feedUtils.mjs";
 import {
   formatStipend,
+  formatWorkMode,
+  formatLocation,
   mapInternship,
   shuffleInternships,
   deduplicateInternships,
@@ -78,6 +83,7 @@ const EMPTY_FILTERS = {
 };
 
 export default function InternshipsPage() {
+  const router = useRouter();
   const [cards, setCards] = useState([]);
   const [allInternships, setAllInternships] = useState([]);
   const [pagination, setPagination] = useState({
@@ -104,6 +110,8 @@ export default function InternshipsPage() {
 
   const [myActions, setMyActions] = useState([]);
   const [loadingActions, setLoadingActions] = useState(false);
+  const requestedPages = useRef(createPageRequestRegistry());
+  const mounted = useRef(true);
 
   // Reject confirmation dialog for currently saved internships
   const [rejectConfirmCard, setRejectConfirmCard] = useState(null);
@@ -221,6 +229,7 @@ export default function InternshipsPage() {
   }, [searchQuery]);
 
   useEffect(() => {
+    mounted.current = true;
     fetchInternships();
     fetchMyActions();
 
@@ -231,6 +240,11 @@ export default function InternshipsPage() {
         setActiveTab("Saved");
       }
     }
+
+    return () => {
+      mounted.current = false;
+      requestedPages.current.clear();
+    };
   }, [fetchInternships, fetchMyActions]);
 
   // Load next batch when deck is running low
@@ -575,9 +589,10 @@ export default function InternshipsPage() {
           )}
         </AnimatePresence>
 
-        <main className="flex-1 flex flex-col items-center px-4 sm:px-6 py-3 sm:py-4 overflow-y-auto min-h-0">
-          {/* ──── Search Bar & Filter Button ──── */}
-          <div className="flex items-center gap-2.5 sm:gap-3 mb-4 sm:mb-5 w-full max-w-3xl mx-auto shrink-0 z-10">
+        <main className="flex-1 flex flex-col items-center px-4 sm:px-6 py-0 overflow-y-auto min-h-0">
+          {/* ──── Search Bar & Filter Button (Sticky) ──── */}
+          <div className="sticky top-0 z-20 bg-[#F7F9F9] pt-3 sm:pt-4 pb-2 sm:pb-3 w-full max-w-3xl mx-auto shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3">
             {/* Search Input Container */}
             <div className="flex-1 relative flex items-center bg-white border-2 border-[#E5E6E5] rounded-full h-11 sm:h-12 px-4 sm:px-5 shadow-xs focus-within:border-[#4B9C93] focus-within:ring-2 focus-within:ring-[#4B9C93]/15 transition-all">
               <Search className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#292D32] shrink-0" strokeWidth={2} />
@@ -621,16 +636,26 @@ export default function InternshipsPage() {
                 <SlidersHorizontal className="w-4 h-4 sm:w-5 sm:h-5 text-[#292D32]" strokeWidth={2} />
               </button>
             )}
+            </div>
           </div>
 
-          {/* Filter panel (Discovery Feed only) */}
+          {/* Filter panel (Discovery Feed only) — mobile = fixed modal, desktop = inline */}
+          {activeTab === "Internships" && showFilters && (
+            <>
+              {/* Mobile backdrop */}
+              <div
+                className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 sm:hidden"
+                onClick={() => setShowFilters(false)}
+              />
+            </>
+          )}
           <AnimatePresence>
             {activeTab === "Internships" && showFilters && (
               <motion.div
                 initial={{ opacity: 0, height: 0, y: -8 }}
                 animate={{ opacity: 1, height: "auto", y: 0 }}
                 exit={{ opacity: 0, height: 0, y: -8 }}
-                className="w-full max-w-[600px] overflow-hidden mb-6"
+                className="fixed sm:relative inset-x-4 top-24 sm:inset-x-auto sm:top-auto w-auto sm:w-full sm:max-w-[600px] overflow-hidden sm:mb-6 z-50 sm:z-auto"
               >
                 <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between mb-4">
@@ -780,7 +805,7 @@ export default function InternshipsPage() {
           {activeTab === "Internships" ? (
             <div className="w-full flex flex-col items-center justify-start sm:justify-center my-auto py-2 shrink-0 min-h-0">
               {/* Internship Swipe Deck */}
-              <div className="relative w-[360px] sm:w-[400px] md:w-[430px] lg:w-[450px] max-w-[92vw] h-[380px] sm:h-[410px] md:h-[430px] lg:h-[440px] max-h-[calc(100vh-270px)] mb-4 sm:mb-5 flex items-center justify-center shrink-0">
+              <div className="relative w-full max-w-[360px] sm:max-w-[400px] md:max-w-[430px] lg:max-w-[450px] h-[410px] sm:h-[420px] md:h-[440px] max-h-[calc(100vh-230px)] mb-3 sm:mb-5 flex items-center justify-center shrink-0">
                 {loading || loadingMore ? (
                   <div className="flex flex-col items-center gap-3 text-sm text-gray-500">
                     <div className="w-8 h-8 border-4 border-[#4B9C93]/20 border-t-[#4B9C93] rounded-full animate-spin" />
@@ -898,6 +923,7 @@ export default function InternshipsPage() {
                 <div className="flex flex-col items-center gap-1">
                   <button
                     id="action-accept"
+                    data-testid="action-accept"
                     type="button"
                     onClick={() => triggerButtonSwipe("right")}
                     disabled={actionsDisabled}
@@ -908,7 +934,7 @@ export default function InternshipsPage() {
                         : "hover:bg-[#E6F7F3] hover:scale-110 active:scale-95 cursor-pointer"
                     }`}
                   >
-                    <Check className="w-5 h-5 sm:w-5.5 sm:h-5.5" strokeWidth={2.5} />
+                    <Check className="w-6 h-6 stroke-[2.5]" />
                   </button>
                   <span className="text-[11px] sm:text-xs text-gray-500 font-medium">
                     Accept
@@ -980,7 +1006,12 @@ export default function InternshipsPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <h3 className="font-bold text-gray-900 text-base truncate">
-                            {intern.role || "Internship"}
+                            <Link
+                              href={`/student/internships/${intern._id}`}
+                              className="hover:text-[#4B9C93] transition-colors"
+                            >
+                              {intern.role || "Internship"}
+                            </Link>
                           </h3>
                           {intern.isVerified && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#4B9C93] bg-[#E6F7F3] px-2 py-0.5 rounded-full">
@@ -997,12 +1028,14 @@ export default function InternshipsPage() {
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-500 mb-3">
                           <span className="inline-flex items-center gap-1">
                             <Monitor className="w-3.5 h-3.5 text-gray-400" />
-                            {intern.mode || "remote"}
+                            {formatWorkMode(intern.mode)}
                           </span>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                            {intern.location || "Remote"}
-                          </span>
+                          {formatLocation(intern.location, intern.mode) && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                              {formatLocation(intern.location, intern.mode)}
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1">
                             <Wallet className="w-3.5 h-3.5 text-gray-400" />
                             {formatStipend(intern)}
@@ -1046,10 +1079,10 @@ export default function InternshipsPage() {
                             onClick={() =>
                               handleAcceptFromSaved(intern._id, intern.role)
                             }
-                            className="px-4 py-2 bg-[#4B9C93] text-white text-xs font-semibold rounded-full hover:bg-[#3d867e] active:scale-95 transition-all shadow-sm shadow-[#4B9C93]/20 flex items-center gap-1.5 cursor-pointer"
+                            className="px-4 py-2 bg-[#4B9C93] text-white text-xs font-semibold rounded-full hover:bg-[#3d867e] active:scale-95 transition-all shadow-xs shadow-[#4B9C93]/20 flex items-center gap-1.5 cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
-                            Accept / Apply
+                            Accept
                           </button>
                         )}
 
@@ -1137,7 +1170,12 @@ export default function InternshipsPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <h3 className="font-bold text-gray-900 text-base truncate">
-                            {intern.role || "Internship"}
+                            <Link
+                              href={`/student/internships/${intern._id}`}
+                              className="hover:text-[#4B9C93] transition-colors"
+                            >
+                              {intern.role || "Internship"}
+                            </Link>
                           </h3>
                           {intern.isVerified && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#4B9C93] bg-[#E6F7F3] px-2 py-0.5 rounded-full">
@@ -1154,12 +1192,14 @@ export default function InternshipsPage() {
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-500 mb-3">
                           <span className="inline-flex items-center gap-1">
                             <Monitor className="w-3.5 h-3.5 text-gray-400" />
-                            {intern.mode || "remote"}
+                            {formatWorkMode(intern.mode)}
                           </span>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                            {intern.location || "Remote"}
-                          </span>
+                          {formatLocation(intern.location, intern.mode) && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                              {formatLocation(intern.location, intern.mode)}
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1">
                             <Wallet className="w-3.5 h-3.5 text-gray-400" />
                             {formatStipend(intern)}
@@ -1192,7 +1232,7 @@ export default function InternshipsPage() {
                           Accepted / Interested
                         </span>
 
-                        {intern.applicationUrl && (
+                        {intern.applicationUrl ? (
                           <a
                             href={intern.applicationUrl}
                             target="_blank"
@@ -1202,6 +1242,13 @@ export default function InternshipsPage() {
                             <ExternalLink className="w-3.5 h-3.5" />
                             Apply on Portal
                           </a>
+                        ) : (
+                          <Link
+                            href={`/student/internships/${intern._id}`}
+                            className="px-4 py-2 bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-semibold rounded-full transition-all flex items-center gap-1.5 shadow-sm"
+                          >
+                            Apply Now
+                          </Link>
                         )}
                       </div>
                     </motion.div>

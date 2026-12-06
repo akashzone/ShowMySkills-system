@@ -9,6 +9,8 @@ const projectSchema = new mongoose.Schema(
     verified: { type: Boolean, default: false },
     repoUrl: { type: String, default: '' },
     liveUrl: { type: String, default: '' },
+    fileId: { type: String, default: null },
+    mediaUrl: { type: String, default: null },
   },
   { _id: false }
 );
@@ -32,7 +34,7 @@ const certificationSchema = new mongoose.Schema(
     issuingOrganization: { type: String, default: '' },
     validationDate: { type: Date },
     certificateFile: { type: String, default: '' },
-    certificateFileId: { type: String, default: '' },
+    certificateFileId: { type: String, default: null },
     isVerified: { type: Boolean, default: false },
   },
   { _id: false }
@@ -43,7 +45,7 @@ const achievementSchema = new mongoose.Schema(
     achievement: { type: String, required: true },
     year: { type: Number },
     proofFile: { type: String, default: '' },
-    proofFileId: { type: String, default: '' },
+    proofFileId: { type: String, default: null },
   },
   { _id: false }
 );
@@ -85,10 +87,12 @@ const userSchema = new mongoose.Schema(
       enum: ['student', 'company', 'college', 'admin'],
       default: 'student',
     },
+    // Student community honor only. Legacy stored values remain readable,
+    // but new writes may only use the two supported community tags.
     roleTag: {
       type: String,
-      enum: ['Admin', 'Maintainer', 'Promoter', 'Contributor', 'Ambassador', 'Regular'],
-      default: 'Regular',
+      enum: ['Regular Student', 'Ambassador'],
+      default: 'Regular Student',
     },
     displayOrder: {
       type: Number,
@@ -235,8 +239,16 @@ const userSchema = new mongoose.Schema(
     },
     resumeFileId: {
       type: String,
-      default: '',
+      default: null,
     },
+    applicationResumes: [
+      {
+        url: { type: String, required: true },
+        fileId: { type: String, default: null },
+        originalName: { type: String, default: '' },
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
     portfolioUrl: {
       type: String,
       default: '',
@@ -258,9 +270,9 @@ const userSchema = new mongoose.Schema(
     companyProfile: {
       companyName: { type: String, default: '' },
       logo: { type: String, default: '' },
-      logoFileId: { type: String, default: '' },
+      logoFileId: { type: String, default: null },
       backgroundImage: { type: String, default: '' },
-      backgroundImageFileId: { type: String, default: '' },
+      backgroundImageFileId: { type: String, default: null },
       tagline: { type: String, default: '' },
       aboutCompany: { type: String, default: '' },
       establishedYear: { type: Number },
@@ -285,6 +297,21 @@ const userSchema = new mongoose.Schema(
           validationDate: Date,
           certificateFile: String,
           certificateFileId: String,
+        },
+      ],
+      defaultApplicationQuestions: [
+        {
+          _id: false,
+          id: { type: String, required: true },
+          prompt: { type: String, required: true, trim: true },
+          type: {
+            type: String,
+            enum: ['short_text', 'long_text', 'yes_no', 'multiple_choice'],
+            required: true,
+          },
+          required: { type: Boolean, default: false },
+          options: { type: [String], default: [] },
+          order: { type: Number, default: 0 },
         },
       ],
     },
@@ -316,6 +343,10 @@ const userSchema = new mongoose.Schema(
       recruiterMessages: { type: Boolean, default: true },
       weeklyInternshipsDigest: { type: Boolean, default: true },
       marketingEmails: { type: Boolean, default: false },
+      securityAlerts: { type: Boolean, default: true },
+      adminAccessRequests: { type: Boolean, default: true },
+      verificationReviews: { type: Boolean, default: true },
+      supportTickets: { type: Boolean, default: true },
     },
     privacyPreferences: {
       publicProfile: { type: Boolean, default: true },
@@ -344,6 +375,20 @@ userSchema.index({
   college: 'text',
   headline: 'text',
   'skills.name': 'text',
+});
+
+// Production data may still contain obsolete community tags. Normalize them on
+// document saves so the narrowed enum cannot break unrelated profile updates.
+userSchema.pre('validate', function normalizeLegacyRoleTag(next) {
+  const supportedTags = ['Regular Student', 'Ambassador'];
+
+  if (this.role !== 'student') {
+    if (this.roleTag) this.roleTag = null;
+  } else if (this.roleTag && !supportedTags.includes(this.roleTag)) {
+    this.roleTag = 'Regular Student';
+  }
+
+  next();
 });
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);

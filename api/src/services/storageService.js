@@ -7,65 +7,25 @@ const createHttpError = (message, statusCode = 500, cause = null) => {
   return err;
 };
 
-/**
- * Read and validate XyphX centralized storage configuration from environment.
- * Never hardcodes credentials or falls back to default secrets.
- */
-export const getStorageConfig = () => {
-  const baseUrl = (process.env.STORAGE_BASE_URL || '').trim().replace(/\/+$/, '');
-  const productId = (process.env.STORAGE_PRODUCT_ID || '').trim();
-  const productKey = (process.env.STORAGE_PRODUCT_KEY || '').trim();
-  const productSecret = (process.env.STORAGE_PRODUCT_SECRET || '').trim();
-
-  const missing = [];
-  if (!baseUrl) missing.push('STORAGE_BASE_URL');
-  if (!productId) missing.push('STORAGE_PRODUCT_ID');
-  if (!productKey) missing.push('STORAGE_PRODUCT_KEY');
-  if (!productSecret) missing.push('STORAGE_PRODUCT_SECRET');
-
-  if (missing.length > 0) {
-    throw createHttpError(
-      `Centralized storage configuration is incomplete. Missing: ${missing.join(', ')}`,
-      500
-    );
-  }
-
-  const parsedTimeout = Number(process.env.STORAGE_TIMEOUT_MS);
-  const timeoutMs =
-    Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : DEFAULT_TIMEOUT_MS;
-
-  return {
-    baseUrl,
-    productId,
-    productKey,
-    productSecret,
-    timeoutMs,
-  };
+const parseTimeoutMs = () => {
+  const parsed = Number(process.env.STORAGE_TIMEOUT_MS);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_MS;
 };
-
-export const isStorageConfigured = () => {
-  try {
-    getStorageConfig();
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const buildAuthHeaders = (config) => ({
-  'X-Product-ID': config.productId,
-  'X-Product-Key': config.productKey,
-  'X-Product-Secret': config.productSecret,
-});
 
 const parseResponseBody = async (response) => {
-  const text = await response.text();
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { raw: text };
+  if (typeof response.text === 'function') {
+    const text = await response.text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { raw: text };
+    }
   }
+  if (typeof response.json === 'function') {
+    return response.json().catch(() => null);
+  }
+  return null;
 };
 
 const executeFetchWithTimeout = async (url, options, timeoutMs, fetchImpl = globalThis.fetch) => {
@@ -92,203 +52,352 @@ const executeFetchWithTimeout = async (url, options, timeoutMs, fetchImpl = glob
 };
 
 /**
- * Upload a file buffer to XyphX centralized storage.
- * Endpoint: POST {STORAGE_BASE_URL}/files/upload
+ * Read and validate XyphX centralized storage configuration from environment.
+ * Never hardcodes credentials or falls back to default secrets.
  */
-export const uploadFile = async (
-  { buffer, originalName, mimeType, userId, projectId } = {},
-  { fetchImpl = globalThis.fetch } = {}
-) => {
-  const config = getStorageConfig();
+export const getStorageConfig = (overrides = {}) => {
+  const baseUrl = (overrides.baseUrl ?? process.env.STORAGE_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const productId = (overrides.productId ?? process.env.STORAGE_PRODUCT_ID ?? '').trim();
+  const productKey = (overrides.productKey ?? process.env.STORAGE_PRODUCT_KEY ?? '').trim();
+  const productSecret = (overrides.productSecret ?? process.env.STORAGE_PRODUCT_SECRET ?? '').trim();
 
-  if (!buffer || (!Buffer.isBuffer(buffer) && !(buffer instanceof Uint8Array)) || buffer.length === 0) {
-    throw createHttpError('Invalid upload request: file content is empty or missing', 400);
-  }
+  const missing = [];
+  if (!baseUrl) missing.push('STORAGE_BASE_URL');
+  if (!productId) missing.push('STORAGE_PRODUCT_ID');
+  if (!productKey) missing.push('STORAGE_PRODUCT_KEY');
+  if (!productSecret) missing.push('STORAGE_PRODUCT_SECRET');
 
-  if (!userId || !String(userId).trim()) {
-    throw createHttpError('Authenticated user ID is required for storage upload', 401);
-  }
-
-  const formData = new FormData();
-  const blob = new Blob([buffer], { type: mimeType || 'application/octet-stream' });
-  formData.append('file', blob, originalName || 'upload');
-  formData.append('userId', String(userId).trim());
-
-  if (projectId !== undefined && projectId !== null && String(projectId).trim()) {
-    formData.append('projectId', String(projectId).trim());
-  }
-
-  const response = await executeFetchWithTimeout(
-    `${config.baseUrl}/files/upload`,
-    {
-      method: 'POST',
-      headers: buildAuthHeaders(config),
-      body: formData,
-    },
-    config.timeoutMs,
-    fetchImpl
-  );
-
-  const payload = await parseResponseBody(response);
-
-  if (!response.ok) {
-    const upstreamMsg =
-      payload?.message || payload?.error || `Storage upload failed with status ${response.status}`;
-    const status = response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403
-      ? response.status
-      : 502;
-    throw createHttpError(upstreamMsg, status);
-  }
-
-  const data = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
-  const fileId = data?.fileId;
-  const url = data?.url;
-
-  if (!fileId || typeof fileId !== 'string' || !url || typeof url !== 'string') {
-    throw createHttpError('Invalid response from storage service: missing fileId or url', 502);
+  if (missing.length > 0) {
+    throw createHttpError(
+      `Centralized storage configuration is incomplete. Missing: ${missing.join(', ')}`,
+      500
+    );
   }
 
   return {
-    fileId: fileId.trim(),
-    originalName: data.originalName || originalName || '',
-    mimeType: data.mimeType || mimeType || '',
-    sizeBytes: typeof data.sizeBytes === 'number' ? data.sizeBytes : buffer.length,
-    url: url.trim(),
+    baseUrl,
+    productId,
+    productKey,
+    productSecret,
+    timeoutMs: overrides.timeoutMs || parseTimeoutMs(),
   };
 };
 
+export const isStorageConfigured = () => {
+  try {
+    getStorageConfig();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
- * Delete a file from XyphX centralized storage.
- * Endpoint: DELETE {STORAGE_BASE_URL}/files/{fileId}
+ * XyphX Centralized Object Storage Service Integration
+ * Target Storage: storage.xyphx.com
  */
-export const deleteFile = async (
-  { fileId, userId } = {},
-  { fetchImpl = globalThis.fetch } = {}
-) => {
-  const config = getStorageConfig();
-
-  if (!fileId || typeof fileId !== 'string' || !fileId.trim()) {
-    throw createHttpError('Storage fileId is required for deletion', 400);
+export class StorageService {
+  constructor(config = {}) {
+    this._baseUrl = config.baseUrl;
+    this._productId = config.productId;
+    this._productKey = config.productKey;
+    this._productSecret = config.productSecret;
+    this._timeoutMs = config.timeoutMs;
   }
 
-  if (!userId || !String(userId).trim()) {
-    throw createHttpError('Authenticated user ID is required for storage deletion', 401);
+  get baseUrl() {
+    return (this._baseUrl || process.env.STORAGE_BASE_URL || 'https://storage.xyphx.com')
+      .trim()
+      .replace(/\/+$/, '');
   }
 
-  const normalizedFileId = fileId.trim();
+  get productId() {
+    return (this._productId || process.env.STORAGE_PRODUCT_ID || '').trim();
+  }
 
-  const response = await executeFetchWithTimeout(
-    `${config.baseUrl}/files/${encodeURIComponent(normalizedFileId)}`,
-    {
-      method: 'DELETE',
-      headers: {
-        ...buildAuthHeaders(config),
-        'Content-Type': 'application/json',
+  get productKey() {
+    return (this._productKey || process.env.STORAGE_PRODUCT_KEY || '').trim();
+  }
+
+  get productSecret() {
+    return (this._productSecret || process.env.STORAGE_PRODUCT_SECRET || '').trim();
+  }
+
+  get timeoutMs() {
+    return this._timeoutMs || parseTimeoutMs();
+  }
+
+  isConfigured() {
+    return Boolean(this.baseUrl && this.productId && this.productKey && this.productSecret);
+  }
+
+  getHeaders() {
+    return {
+      'X-Product-ID': this.productId,
+      'X-Product-Key': this.productKey,
+      'X-Product-Secret': this.productSecret,
+    };
+  }
+
+  _requireConfig() {
+    return getStorageConfig({
+      baseUrl: this._baseUrl ?? process.env.STORAGE_BASE_URL,
+      productId: this._productId ?? process.env.STORAGE_PRODUCT_ID,
+      productKey: this._productKey ?? process.env.STORAGE_PRODUCT_KEY,
+      productSecret: this._productSecret ?? process.env.STORAGE_PRODUCT_SECRET,
+      timeoutMs: this.timeoutMs,
+    });
+  }
+
+  /**
+   * Upload file to XyphX centralized storage.
+   * Accepts both `originalName` and `fileName` for compatibility across uploadController and mediaController.
+   */
+  async uploadFile(
+    { buffer, originalName, fileName, mimeType = 'application/octet-stream', userId, projectId } = {},
+    { fetchImpl = globalThis.fetch } = {}
+  ) {
+    if (!userId || !String(userId).trim()) {
+      throw createHttpError('userId is required for centralized storage upload.', 401);
+    }
+
+    if (!buffer || (!Buffer.isBuffer(buffer) && !(buffer instanceof Uint8Array)) || buffer.length === 0) {
+      throw createHttpError('File buffer is required for upload.', 400);
+    }
+
+    const config = this._requireConfig();
+    const resolvedName = originalName || fileName || 'upload';
+
+    const formData = new FormData();
+    const blob = new Blob([buffer], { type: mimeType || 'application/octet-stream' });
+    formData.append('file', blob, resolvedName);
+    formData.append('userId', String(userId).trim());
+
+    if (projectId !== undefined && projectId !== null && String(projectId).trim()) {
+      formData.append('projectId', String(projectId).trim());
+    }
+
+    const response = await executeFetchWithTimeout(
+      `${config.baseUrl}/files/upload`,
+      {
+        method: 'POST',
+        headers: {
+          'X-Product-ID': config.productId,
+          'X-Product-Key': config.productKey,
+          'X-Product-Secret': config.productSecret,
+        },
+        body: formData,
       },
-      body: JSON.stringify({ userId: String(userId).trim() }),
-    },
-    config.timeoutMs,
-    fetchImpl
-  );
+      config.timeoutMs,
+      fetchImpl
+    );
 
-  const payload = await parseResponseBody(response);
+    const payload = await parseResponseBody(response);
 
-  if (!response.ok) {
-    const upstreamMsg =
-      payload?.message || payload?.error || `Storage deletion failed with status ${response.status}`;
-    const status = response.status === 404 ? 404 : response.status === 403 ? 403 : 502;
-    throw createHttpError(upstreamMsg, status);
+    if (!response.ok) {
+      const upstreamMsg =
+        payload?.message || payload?.error || `Storage upload failed with status ${response.status}`;
+      const status =
+        response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403
+          ? response.status
+          : 502;
+      throw createHttpError(upstreamMsg, status);
+    }
+
+    const data = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
+    const fileId = data?.fileId;
+    const url = data?.url;
+
+    if (!fileId || typeof fileId !== 'string' || !url || typeof url !== 'string') {
+      throw createHttpError('Invalid response from storage service: missing fileId or url', 502);
+    }
+
+    return {
+      fileId: fileId.trim(),
+      originalName: data.originalName || resolvedName,
+      mimeType: data.mimeType || mimeType || '',
+      sizeBytes: typeof data.sizeBytes === 'number' ? data.sizeBytes : buffer.length,
+      url: url.trim(),
+      storage: data.storage,
+    };
   }
 
-  return {
-    success: true,
-    fileId: normalizedFileId,
-  };
-};
+  /**
+   * Delete file from XyphX centralized storage.
+   * Supports both `deleteFile({ fileId, userId }, options)` and `deleteFile(fileId, userId, options)`.
+   */
+  async deleteFile(arg1, arg2, arg3) {
+    let fileId;
+    let userId;
+    let options = {};
 
-/**
- * Best-effort deletion of a superseded file after DB update succeeds.
- * Retries once on transient errors and logs structured reconciliation details if deletion still fails.
- */
-export const deleteSupersededFile = async (
-  { fileId, userId, context = 'unknown' },
-  { fetchImpl = globalThis.fetch } = {}
-) => {
-  if (!fileId || typeof fileId !== 'string' || !fileId.trim()) {
-    return { deleted: false, skipped: true, reason: 'missing_file_id' };
+    if (arg1 && typeof arg1 === 'object') {
+      fileId = arg1.fileId;
+      userId = arg1.userId;
+      options = arg2 || {};
+    } else {
+      fileId = arg1;
+      userId = arg2;
+      options = arg3 || {};
+    }
+
+    if (!fileId || typeof fileId !== 'string' || !fileId.trim()) {
+      throw createHttpError('fileId is required to delete file.', 400);
+    }
+
+    if (!userId || !String(userId).trim()) {
+      throw createHttpError('Authenticated user ID is required for storage deletion', 401);
+    }
+
+    const config = this._requireConfig();
+    const fetchImpl = options.fetchImpl || globalThis.fetch;
+    const normalizedFileId = fileId.trim();
+
+    const response = await executeFetchWithTimeout(
+      `${config.baseUrl}/files/${encodeURIComponent(normalizedFileId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'X-Product-ID': config.productId,
+          'X-Product-Key': config.productKey,
+          'X-Product-Secret': config.productSecret,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId: String(userId).trim() }),
+      },
+      config.timeoutMs,
+      fetchImpl
+    );
+
+    const payload = await parseResponseBody(response);
+
+    if (!response.ok) {
+      const upstreamMsg =
+        payload?.message || payload?.error || `Storage deletion failed with status ${response.status}`;
+      const status = response.status === 404 ? 404 : response.status === 403 ? 403 : 502;
+      throw createHttpError(upstreamMsg, status);
+    }
+
+    return {
+      success: true,
+      fileId: normalizedFileId,
+      ...(payload && typeof payload === 'object' ? payload : {}),
+    };
   }
 
-  let lastError = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      await deleteFile({ fileId, userId }, { fetchImpl });
-      return { deleted: true, fileId: fileId.trim(), attempt };
-    } catch (err) {
-      lastError = err;
-      // Do not retry 404 (already absent) or 400/401/403
-      if (err?.statusCode === 404) {
-        return { deleted: false, notFound: true, fileId: fileId.trim() };
-      }
-      if (err?.statusCode && err.statusCode < 500) {
-        break;
+  /**
+   * Fetch user storage quota and current usage breakdown.
+   */
+  async getUserQuota(userId, { fetchImpl = globalThis.fetch } = {}) {
+    if (!userId || !String(userId).trim()) {
+      throw createHttpError('userId is required to fetch storage quota.', 400);
+    }
+
+    const config = this._requireConfig();
+    const response = await executeFetchWithTimeout(
+      `${config.baseUrl}/storage/usage?userId=${encodeURIComponent(String(userId).trim())}`,
+      {
+        method: 'GET',
+        headers: {
+          'X-Product-ID': config.productId,
+          'X-Product-Key': config.productKey,
+          'X-Product-Secret': config.productSecret,
+        },
+      },
+      config.timeoutMs,
+      fetchImpl
+    );
+
+    const payload = await parseResponseBody(response);
+    if (!response.ok) {
+      const errorMsg =
+        payload?.message || payload?.error || `Failed to fetch quota with status ${response.status}`;
+      throw createHttpError(errorMsg, 502);
+    }
+
+    return payload;
+  }
+
+  /**
+   * Best-effort deletion of a superseded file after DB update succeeds.
+   * Retries once on transient errors and logs structured reconciliation details if deletion still fails.
+   */
+  async deleteSupersededFile(
+    { fileId, userId, context = 'unknown' },
+    { fetchImpl = globalThis.fetch } = {}
+  ) {
+    if (!fileId || typeof fileId !== 'string' || !fileId.trim()) {
+      return { deleted: false, skipped: true, reason: 'missing_file_id' };
+    }
+
+    let lastError = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await this.deleteFile({ fileId, userId }, { fetchImpl });
+        return { deleted: true, fileId: fileId.trim(), attempt };
+      } catch (err) {
+        lastError = err;
+        if (err?.statusCode === 404) {
+          return { deleted: false, notFound: true, fileId: fileId.trim() };
+        }
+        if (err?.statusCode && err.statusCode < 500) {
+          break;
+        }
       }
     }
-  }
 
-  console.error(
-    JSON.stringify({
-      event: 'STORAGE_ORPHANED_FILE_RECONCILIATION_REQUIRED',
-      context,
-      fileId: fileId.trim(),
-      userId: String(userId),
-      error: lastError?.message || 'Unknown deletion error',
-      timestamp: new Date().toISOString(),
-    })
-  );
-
-  return {
-    deleted: false,
-    error: lastError?.message || 'Unknown deletion error',
-    fileId: fileId.trim(),
-  };
-};
-
-/**
- * Compensating cleanup: delete a newly uploaded file if the subsequent DB update fails.
- */
-export const compensateFailedDbUpdate = async (
-  { fileId, userId, context = 'unknown' },
-  { fetchImpl = globalThis.fetch } = {}
-) => {
-  if (!fileId || typeof fileId !== 'string' || !fileId.trim()) {
-    return { cleanedUp: false, skipped: true };
-  }
-
-  try {
-    await deleteFile({ fileId, userId }, { fetchImpl });
-    return { cleanedUp: true, fileId: fileId.trim() };
-  } catch (err) {
     console.error(
       JSON.stringify({
-        event: 'STORAGE_COMPENSATION_CLEANUP_FAILED',
+        event: 'STORAGE_ORPHANED_FILE_RECONCILIATION_REQUIRED',
         context,
         fileId: fileId.trim(),
         userId: String(userId),
-        error: err?.message || 'Unknown cleanup error',
+        error: lastError?.message || 'Unknown deletion error',
         timestamp: new Date().toISOString(),
       })
     );
-    return { cleanedUp: false, error: err?.message, fileId: fileId.trim() };
-  }
-};
 
-export const storageService = {
-  getStorageConfig,
-  isStorageConfigured,
-  uploadFile,
-  deleteFile,
-  deleteSupersededFile,
-  compensateFailedDbUpdate,
-};
+    return {
+      deleted: false,
+      error: lastError?.message || 'Unknown deletion error',
+      fileId: fileId.trim(),
+    };
+  }
+
+  /**
+   * Compensating cleanup: delete a newly uploaded file if the subsequent DB update fails.
+   */
+  async compensateFailedDbUpdate(
+    { fileId, userId, context = 'unknown' },
+    { fetchImpl = globalThis.fetch } = {}
+  ) {
+    if (!fileId || typeof fileId !== 'string' || !fileId.trim()) {
+      return { cleanedUp: false, skipped: true };
+    }
+
+    try {
+      await this.deleteFile({ fileId, userId }, { fetchImpl });
+      return { cleanedUp: true, fileId: fileId.trim() };
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          event: 'STORAGE_COMPENSATION_CLEANUP_FAILED',
+          context,
+          fileId: fileId.trim(),
+          userId: String(userId),
+          error: err?.message || 'Unknown cleanup error',
+          timestamp: new Date().toISOString(),
+        })
+      );
+      return { cleanedUp: false, error: err?.message, fileId: fileId.trim() };
+    }
+  }
+}
+
+export const storageService = new StorageService();
+export const uploadFile = (...args) => storageService.uploadFile(...args);
+export const deleteFile = (...args) => storageService.deleteFile(...args);
+export const deleteSupersededFile = (...args) => storageService.deleteSupersededFile(...args);
+export const compensateFailedDbUpdate = (...args) => storageService.compensateFailedDbUpdate(...args);
 
 export default storageService;

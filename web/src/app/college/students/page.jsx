@@ -20,6 +20,7 @@ import {
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import { resolveStudentRoleTag } from "@/components/StudentRoleTag";
 import { peopleService } from "@/services/apiClient";
 
 export default function CollegeStudentsPage() {
@@ -46,7 +47,7 @@ export default function CollegeStudentsPage() {
           idVerificationStatus: u.collegeIdVerified ? "verified" : "pending",
           placementStatus: u.placementStatus || "Seeking",
           company: u.company || null,
-          roleTag: u.roleTag || "Student",
+          roleTag: u.roleTag ? resolveStudentRoleTag(u.roleTag) : null,
           skills: u.primarySkills || (u.skills ? u.skills.map((s) => typeof s === "string" ? s : s.name) : []),
           badgesCount: u.badgesCount || 0,
           avatar: u.profileIcon || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || "Student")}&background=4B9C93&color=fff&size=100`,
@@ -205,7 +206,7 @@ export default function CollegeStudentsPage() {
                             <div>
                               <p className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
                                 {student.name}
-                                {student.roleTag && student.roleTag !== "Regular" && (
+                                {student.roleTag === "Ambassador" && (
                                   <span className="px-1.5 py-0.2 rounded-full bg-teal-50 text-[#2b8a78] text-[9px] font-semibold border border-teal-200">
                                     {student.roleTag}
                                   </span>

@@ -4,6 +4,8 @@ import {
   createInternship,
   updateInternship,
   deleteInternship,
+  getCompanyDefaultQuestions,
+  updateCompanyDefaultQuestions,
 } from '../services/internshipService.js';
 import { storageService } from '../services/storageService.js';
 
@@ -36,6 +38,13 @@ export const internshipDetails = async (req, res, next) => {
 
 export const createNewInternship = async (req, res, next) => {
   try {
+    if (req.user && !['company', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only company accounts can create internship postings',
+      });
+    }
+
     const userId = req.user ? req.user.id : null;
     const internship = await createInternship(req.body, userId);
 
@@ -43,6 +52,47 @@ export const createNewInternship = async (req, res, next) => {
       success: true,
       message: 'Internship posting created successfully',
       data: internship,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getMyDefaultApplicationQuestions = async (req, res, next) => {
+  try {
+    if (!req.user || req.user.role !== 'company') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only company accounts can view default application questions',
+      });
+    }
+
+    const defaultQuestions = await getCompanyDefaultQuestions(req.user.id);
+    return res.status(200).json({
+      success: true,
+      data: defaultQuestions,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateMyDefaultApplicationQuestions = async (req, res, next) => {
+  try {
+    if (!req.user || req.user.role !== 'company') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Only company accounts can update default application questions',
+      });
+    }
+
+    const questions = req.body?.questions ?? req.body?.defaultApplicationQuestions ?? [];
+    const saved = await updateCompanyDefaultQuestions(req.user.id, questions);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Default application questions saved',
+      data: saved,
     });
   } catch (error) {
     next(error);
